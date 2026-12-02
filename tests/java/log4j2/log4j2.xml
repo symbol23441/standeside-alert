@@ -1,0 +1,17 @@
+<!-- Config used by Log4j2Check; ${sys:testdir} is set by tests/test_log_appenders.sh.
+     No packages= attribute: the Alert plugin is found through the Log4j2Plugins.dat that the
+     annotation processor wrote next to the compiled class. -->
+<Configuration status="WARN">
+  <Appenders>
+    <!-- Defaults except the file (normally env ALERTS_FILE): level ERROR, kind "log", src from ALERT_SRC. -->
+    <Alert name="alert" path="${sys:testdir}/main.ndjson" includeMdc="true"/>
+    <Alert name="rl" path="${sys:testdir}/rl.ndjson" src="rlsrc" kind="rl_log" level="WARN"
+           rateLimit="3" rateWindowSeconds="1"/>
+    <Alert name="broken" path="/nonexistent-dir/alerts.ndjson" rateLimit="0"/>
+  </Appenders>
+  <Loggers>
+    <Logger name="rl" level="debug" additivity="false"><AppenderRef ref="rl"/></Logger>
+    <Logger name="broken" level="debug" additivity="false"><AppenderRef ref="broken"/></Logger>
+    <Root level="debug"><AppenderRef ref="alert"/></Root>
+  </Loggers>
+</Configuration>

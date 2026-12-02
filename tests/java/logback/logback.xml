@@ -1,0 +1,23 @@
+<!-- Config used by LogbackCheck; ${testdir} is a system property set by tests/test_log_appenders.sh. -->
+<configuration>
+  <!-- Defaults except the file (normally env ALERTS_FILE): level ERROR, kind "log", src from ALERT_SRC. -->
+  <appender name="ALERT" class="xyz.symbol.alert.AlertAppender">
+    <path>${testdir}/main.ndjson</path>
+    <includeMdc>true</includeMdc>
+  </appender>
+  <appender name="RL" class="xyz.symbol.alert.AlertAppender">
+    <path>${testdir}/rl.ndjson</path>
+    <src>rlsrc</src>
+    <kind>rl_log</kind>
+    <level>WARN</level>
+    <rateLimit>3</rateLimit>
+    <rateWindowSeconds>1</rateWindowSeconds>
+  </appender>
+  <appender name="BROKEN" class="xyz.symbol.alert.AlertAppender">
+    <path>/nonexistent-dir/alerts.ndjson</path>
+    <rateLimit>0</rateLimit>
+  </appender>
+  <logger name="rl" level="DEBUG" additivity="false"><appender-ref ref="RL"/></logger>
+  <logger name="broken" level="DEBUG" additivity="false"><appender-ref ref="BROKEN"/></logger>
+  <root level="DEBUG"><appender-ref ref="ALERT"/></root>
+</configuration>

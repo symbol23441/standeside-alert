@@ -1,0 +1,14 @@
+# Writer for abnormal unit exits, as a systemd *user* unit (same user as the dispatcher).
+# Register with: systemctl --user link ~/standeside-alert/trigger/systemd-exit-alert/exit-alert@.service
+# Then in a *user* unit to watch:
+#   [Unit]
+#   OnFailure=exit-alert@%n.service
+# For *system* units, render a system copy instead; see trigger/INTEGRATION.md.
+[Unit]
+Description=Write an alert line when %i fails
+
+[Service]
+Type=oneshot
+Environment=ALERTS_FILE=/var/log/alerts/alerts.ndjson
+Environment=SYSTEMCTL_SCOPE=--user
+ExecStart=%h/standeside-alert/trigger/systemd-exit-alert/exit-alert.sh %i

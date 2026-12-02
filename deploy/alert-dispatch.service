@@ -1,0 +1,16 @@
+# systemd *user* unit. Register with: systemctl --user link ~/standeside-alert/deploy/alert-dispatch.service
+# %h is the home directory of the user running it; the project must live at ~/standeside-alert.
+[Unit]
+Description=Forward new alert lines to the notification channel
+
+[Service]
+Type=oneshot
+Environment=ALERTS_FILE=/var/log/alerts/alerts.ndjson
+# Values in this file override the Environment= line above.
+EnvironmentFile=-%h/standeside-alert/deploy/alert-dispatch.env
+# Static binary from the release package (deploy/install.md); no runtime needed.
+# Lock lives in the alert directory so manual runs serialize with the timer.
+ExecStart=/usr/bin/flock -n /var/log/alerts/.alert-dispatch.lock %h/standeside-alert/bin/alert-dispatch
+TimeoutStartSec=50
+# Exit 1 means "channel down, retry next tick"; not a unit failure.
+SuccessExitStatus=1

@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>告警配置</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --line: #e3e6eb; --line-strong: #cfd4dc;
+    --text: #1d2330; --muted: #6b7385; --accent: #2f6feb; --accent-soft: #e8f0fe;
+    --danger: #d1383d; --danger-soft: #fdecec; --ok: #1f883d; --ok-soft: #e6f4ea;
+    --warn: #9a6700; --warn-soft: #fff4d6; --code-bg: #f7f8fa;
+    --radius: 10px; --shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218; --panel: #171b23; --line: #262c37; --line-strong: #343b48;
+      --text: #e6e9ef; --muted: #8b93a5; --accent: #5b8cff; --accent-soft: #1c2a45;
+      --danger: #ff6b6b; --danger-soft: #3a1d20; --ok: #4ac26b; --ok-soft: #16301f;
+      --warn: #e3b341; --warn-soft: #33290f; --code-bg: #11151c;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  code, textarea.code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header .in { max-width: 1280px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .stack { display: grid; gap: 20px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card > .hd { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .card > .hd h2 { font-size: 14px; margin: 0; font-weight: 600; }
+  .card > .hd .hint { color: var(--muted); font-size: 12px; }
+  .card > .hd .sp { flex: 1; }
+  .card > .bd { padding: 16px; }
+
+  button { font: inherit; cursor: pointer; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); padding: 5px 12px; line-height: 20px; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); color: #fff; }
+  button.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+  button.icon { padding: 3px 8px; color: var(--muted); }
+  button.link { border: 0; background: none; padding: 0; color: var(--accent); }
+  button.link:hover { text-decoration: underline; }
+
+  input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 7px; padding: 5px 9px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { width: 100%; resize: vertical; }
+  textarea.code { font-size: 13px; line-height: 1.55; background: var(--code-bg); }
+
+  /* rules */
+  #rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .rule { border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: var(--panel); }
+  .rule.filter { border-left: 3px solid var(--warn); }
+  .rule.render { border-left: 3px solid var(--accent); }
+  .rule .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .num { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+  .rule .top .sp { flex: 1; }
+  .label { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+  .cond { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1.3fr) auto; gap: 6px; margin-bottom: 6px; }
+  .cond input.field { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .cond select { text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .any { color: var(--muted); font-size: 12px; margin: 0 0 6px; }
+  .and { font-size: 11px; font-weight: 600; color: var(--accent); margin: -2px 0 4px 10px; letter-spacing: .05em; }
+  .then { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 4px 12px; }
+  .seg button + button { border-left: 1px solid var(--line-strong); }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .seg button.on.filter { background: var(--warn-soft); color: var(--warn); }
+  .then.targets { margin-top: 6px; padding-top: 0; border-top: 0; }
+  .chip { font-size: 12px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 10px; cursor: pointer; user-select: none; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .chip.gone { text-decoration: line-through; color: var(--danger); }
+  .rawnote { font-size: 12px; color: var(--warn); margin-bottom: 6px; }
+  .empty { color: var(--muted); text-align: center; padding: 24px 0; border: 1px dashed var(--line-strong); border-radius: 9px; }
+  .foot { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+  .foot .sp { flex: 1; }
+  .dirty { font-size: 12px; color: var(--warn); display: none; }
+  .dirty.on { display: inline; }
+  .tail { margin-top: 12px; font-size: 12px; color: var(--muted); }
+
+  /* templates */
+  .tpl { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 560px) { .tpl { grid-template-columns: 1fr; } }
+  #list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; align-content: start; }
+  #list button { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #list button:hover { background: var(--bg); color: var(--text); }
+  #list button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .newtpl { display: flex; gap: 6px; margin-top: 8px; }
+  .newtpl input { min-width: 0; flex: 1; font-size: 13px; }
+  .editor-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .editor-head code { font-size: 13px; font-weight: 600; }
+  .editor-head .sp { flex: 1; }
+  #text { min-height: 190px; }
+  .help { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .help code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
+  .placeholder { color: var(--muted); padding: 40px 0; text-align: center; }
+
+  /* preview */
+  #alert { min-height: 96px; }
+  .pv-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .pv-actions .hint { font-size: 12px; color: var(--muted); }
+  .result { margin-top: 14px; display: none; }
+  .result.on { display: block; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .badge { font-size: 12px; border-radius: 999px; padding: 1px 10px; border: 1px solid var(--line); background: var(--bg); }
+  .badge.render { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .badge.filter { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .badge.raw { background: var(--bg); color: var(--muted); }
+  .send-results { margin-top: 10px; display: grid; gap: 4px; font-size: 12px; }
+  .send-results .ok { color: var(--ok); }
+  .send-results .err { color: var(--danger); }
+  .send-results .skip { color: var(--muted); }
+  .reason { font-size: 12px; color: var(--warn); margin-bottom: 8px; }
+  .bubble { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 13px; }
+  .bubble.none { color: var(--muted); font-style: italic; font-family: inherit; }
+
+  /* channels */
+  #channels { display: none; }
+  #channels.on { display: block; }
+  .chan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .chan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+  .chan-row .title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .chan-row .zh { font-weight: 600; }
+  .chan-row .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .chan-row .state { font-size: 12px; border-radius: 999px; padding: 0 8px; }
+  .chan-row .state.ok { background: var(--ok-soft); color: var(--ok); }
+  .chan-row .state.bad { background: var(--danger-soft); color: var(--danger); }
+  .chan-row .sp { flex: 1; }
+  .chan-row .used { font-size: 12px; color: var(--muted); }
+  .chan-row .test-result { flex-basis: 100%; }
+  .test-result:empty { display: none; }
+
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--text); width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(15, 18, 24, .45); }
+  dialog .hd { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  dialog .hd h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  dialog .hd .sp { flex: 1; }
+  dialog .bd { padding: 16px; display: grid; gap: 12px; overflow: auto; max-height: calc(100vh - 170px); }
+  dialog .ft { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  dialog .ft .sp { flex: 1; }
+  dialog .err { font-size: 12px; color: var(--danger); white-space: pre-wrap; }
+  .pick-group .gname { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .pick-group .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pick-group .opts button { display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 120px; padding: 6px 12px; }
+  .pick-group .opts button small { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
+  .shared { font-size: 12px; color: var(--muted); }
+
+  .var { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 8px; align-items: center; }
+  @media (max-width: 720px) { .var { grid-template-columns: 1fr; } }
+  .var .meta { min-width: 0; }
+  .var .meta code { font-size: 12px; }
+  .var .meta .desc { font-size: 12px; color: var(--muted); }
+  .var .in { display: flex; gap: 6px; }
+  .var .in input { flex: 1; min-width: 0; }
+  .var.missing .meta code { color: var(--danger); }
+  .var .req { font-size: 11px; color: var(--danger); margin-left: 6px; }
+  .test-result { font-size: 12px; white-space: pre-wrap; }
+  .test-result.ok { color: var(--ok); }
+  .test-result.err { color: var(--danger); }
+
+  /* toast */
+  #toast { position: fixed; right: 20px; bottom: 20px; max-width: min(520px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 9px; font-size: 13px; white-space: pre-wrap; box-shadow: 0 6px 24px rgba(0,0,0,.18); opacity: 0; transform: translateY(8px); transition: .18s; pointer-events: none; z-index: 10; }
+  #toast.on { opacity: 1; transform: none; pointer-events: auto; }
+  #toast.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
+  #toast.err { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <span class="dot"></span>
+  <h1>告警配置</h1>
+  <span class="sub">规则按顺序判断，第一条命中的生效；都不命中则原样发往所有渠道</span>
+</div></header>
+
+<main>
+  <section class="card" id="channels" style="grid-column: 1 / -1">
+    <div class="hd"><h2>渠道</h2><span class="hint">告警发到这些地方；保存后下一轮发送生效</span><span class="sp"></span><button id="add-channel" type="button" class="primary">＋ 新增渠道</button></div>
+    <div class="bd">
+      <ul class="chan-list" id="chan-list"></ul>
+    </div>
+  </section>
+  <dialog id="chan-dialog">
+    <div class="hd"><h2 id="cd-title"></h2><span class="sp"></span><button type="button" class="icon" id="cd-close" title="关闭">✕</button></div>
+    <div class="bd" id="cd-body"></div>
+    <div class="ft"><span class="err" id="cd-err"></span><span class="sp"></span><button type="button" id="cd-back">上一步</button><button type="button" id="cd-cancel">取消</button><button type="button" class="primary" id="cd-save">保存</button></div>
+  </dialog>
+  <section class="card">
+    <div class="hd"><h2>规则</h2><span class="hint">决定发什么（模板、原文或过滤）和发往哪些渠道</span><span class="sp"></span><span class="dirty" id="dirty">● 未保存</span></div>
+    <div class="bd">
+      <ul id="rules"></ul>
+      <div class="foot">
+        <button id="add" type="button">＋ 新建规则</button>
+        <span class="sp"></span>
+        <button id="reload-rules" type="button">撤销修改</button>
+        <button id="save-rules" type="button" class="primary">保存规则</button>
+      </div>
+      <div class="tail">一条规则里的多个条件要全部满足（并且）。要表达"或"：同一字段用正则，如 <code>kind =~ "cmd|disk_full"</code>；不同字段就拆成多条规则。条件为空的规则命中所有告警，适合放在最后做默认模板。字段不存在按空字符串比较，<code>a.b</code> 取嵌套字段，正则匹配整个值。</div>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="hd"><h2>模板</h2><span class="hint">templates/ 目录下的文件</span></div>
+      <div class="bd tpl">
+        <div>
+          <ul id="list"></ul>
+          <div class="newtpl">
+            <input id="name" placeholder="新模板名.tmpl">
+            <button id="create" type="button" title="新建模板">＋</button>
+          </div>
+        </div>
+        <div>
+          <div id="editor-empty" class="placeholder">选择左侧模板，或新建一个</div>
+          <div id="editor" hidden>
+            <div class="editor-head">
+              <code id="cur"></code><span class="dirty" id="tdirty">● 未保存</span><span class="sp"></span>
+              <button id="del" type="button" class="danger">删除</button>
+              <button id="save" type="button" class="primary">保存</button>
+            </div>
+            <textarea id="text" class="code" spellcheck="false"></textarea>
+            <div class="help">
+              <code>${字段}</code> 取值，<code>${a.b}</code> 取嵌套字段，缺失显示 <code>-</code>；
+              <code>${_rest}</code> 其余字段，<code>${_raw}</code> 告警原文。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>预览</h2><span class="hint">按磁盘上已保存的规则和模板计算</span></div>
+      <div class="bd">
+        <textarea id="alert" class="code" spellcheck="false" placeholder='{"ts":"2026-10-09T08:00:00Z","src":"my-app","kind":"verify_failed","msg":"a.bin 校验失败"}'></textarea>
+        <div class="pv-actions">
+          <button id="preview" type="button" class="primary">预览</button>
+          <button id="preview-send" type="button" hidden>发送测试消息</button>
+          <span class="hint">⌘/Ctrl + Enter；留空则用示例告警</span>
+        </div>
+        <div class="send-results" id="send-results"></div>
+        <div class="result" id="result">
+          <div class="badges" id="badges"></div>
+          <div class="reason" id="reason" hidden></div>
+          <pre class="bubble" id="out"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+var current = "";
+var rules = [];
+var templates = [];
+var savedRules = "[]";
+var savedText = "";
+var list = document.getElementById("list");
+var rulesEl = document.getElementById("rules");
+var text = document.getElementById("text");
+var ops = ["=", "!=", "=~", "!~"];
+
+function $(id) { return document.getElementById(id); }
+function show(el, s) { el.textContent = s; }
+function el(tag, cls, txt) {
+  var e = document.createElement(tag);
+  if (cls) { e.className = cls; }
+  if (txt != null) { e.textContent = txt; }
+  return e;
+}
+function btn(label, cls, fn, title) {
+  var b = el("button", cls, label);
+  b.type = "button";
+  if (title) { b.title = title; }
+  b.onclick = fn;
+  return b;
+}
+
+var toastTimer;
+function toast(msg, bad) {
+  var t = $("toast");
+  show(t, msg);
+  t.className = "on " + (bad ? "err" : "ok");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = ""; }, bad ? 6000 : 2200);
+}
+function failed(r) { return r.text().then(function (t) { toast(r.status + "  " + t.trim(), true); }); }
+
+// A non-loopback listen answers 401 until the page sends X-Alert-Token. The page
+// itself loads without one, asks once, and keeps the token in localStorage.
+var TOKEN_KEY = "alert-web-token";
+function token() {
+  try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return ""; }
+}
+function remember(value) {
+  try { localStorage.setItem(TOKEN_KEY, value); } catch (e) { /* a private window may refuse */ }
+}
+function askToken() {
+  var value = prompt("访问令牌（ALERT_WEB_TOKEN）");
+  if (value) { remember(value); }
+  return value || "";
+}
+function api(url, opts) {
+  opts = opts || {};
+  var headers = opts.headers || {};
+  var value = token();
+  if (value) { headers["X-Alert-Token"] = value; }
+  opts.headers = headers;
+  return fetch(url, opts).then(function (r) {
+    if (r.status !== 401 || opts._retried) { return r; }
+    if (!askToken()) { return r; }
+    opts._retried = true;
+    return api(url, opts);
+  });
+}
+
+// ---------------------------------------------------------------- templates
+
+function loadTemplates() {
+  return api("/api/templates").then(function (r) { return r.json(); }).then(function (names) {
+    templates = names;
+    renderList();
+  });
+}
+
+function renderList() {
+  list.textContent = "";
+  if (templates.length === 0) {
+    list.appendChild(el("li", "any", "还没有模板"));
+  }
+  templates.forEach(function (name) {
+    var li = el("li");
+    var b = btn(name, name === current ? "on" : "", function () { open(name); }, name);
+    li.appendChild(b);
+    list.appendChild(li);
+  });
+}
+
+function setEditor(name, body) {
+  current = name;
+  savedText = body;
+  text.value = body;
+  show($("cur"), name);
+  $("editor").hidden = !name;
+  $("editor-empty").hidden = !!name;
+  markTemplateDirty();
+  renderList();
+}
+
+function markTemplateDirty() { $("tdirty").className = "dirty" + (current && text.value !== savedText ? " on" : ""); }
+
+function open(name) {
+  api("/api/templates/" + encodeURIComponent(name)).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    return r.text().then(function (t) { setEditor(name, t); });
+  });
+}
+
+function putTemplate(name, body, done) {
+  api("/api/templates/" + encodeURIComponent(name), { method: "PUT", body: body }).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    toast("已保存模板 " + name);
+    return loadTemplates().then(function () { done(); renderRules(); });
+  });
+}
+
+function save() {
+  if (!current) { return; }
+  var body = text.value;
+  putTemplate(current, body, function () { setEditor(current, body); });
+}
+
+function create() {
+  var name = $("name").value.trim();
+  if (!name) { toast("先填模板名，如 example.tmpl", true); return; }
+  if (templates.indexOf(name) >= 0) { open(name); return; }
+  var body = "【告警】${src} / ${kind}\n${msg}\n${_rest}";
+  putTemplate(name, body, function () { $("name").value = ""; setEditor(name, body); });
+}
+
+function remove() {
+  if (!current || !confirm("删除模板 " + current + "？")) { return; }
+  var name = current;
+  api("/api/templates/" + encodeURIComponent(name), { method: "DELETE" }).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    toast("已删除模板 " + name);
+    setEditor("", "");
+    return loadTemplates().then(renderRules);
+  });
+}
+
+// ---------------------------------------------------------------- preview
+
+// An empty box previews the sample alert shown as its placeholder, and keeps it
+// in the box so what was previewed stays visible and editable.
+function preview() {
+  var box = $("alert");
+  if (!box.value.trim()) { box.value = box.placeholder; }
+  api("/api/preview", { method: "POST", body: box.value }).then(function (r) {
+    return r.text().then(function (t) {
+      if (!r.ok) { toast(r.status + "  " + t.trim(), true); return; }
+      renderPreview(t);
+    });
+  });
+}
+
+// previewSend sends the alert in the box to every enabled channel the way a run
+// would, and lists each channel's outcome. Only shown with a channel section.
+function previewSend() {
+  var box = $("alert");
+  if (!box.value.trim()) { box.value = box.placeholder; }
+  if (!confirm("把这条告警按当前规则发到所有已启用的渠道（电话除外）？")) { return; }
+  preview();
+  var out = $("send-results");
+  out.textContent = "";
+  out.appendChild(el("div", "skip", "发送中…"));
+  var b = $("preview-send");
+  b.disabled = true;
+  api("/api/preview/send", { method: "POST", body: box.value }).then(function (r) {
+    b.disabled = false;
+    return r.text().then(function (t) {
+      out.textContent = "";
+      if (!r.ok) { out.appendChild(el("div", "err", r.status + "  " + t.trim())); return; }
+      var reply = JSON.parse(t);
+      if (!reply.results.length) { out.appendChild(el("div", "skip", "没有启用的渠道")); }
+      reply.results.forEach(function (x) {
+        var who = entryLabel(parseEntries(x.channel)[0] || { type: x.channel, id: 0 }) + "（" + x.channel + "）：";
+        if (x.ok) { out.appendChild(el("div", "ok", who + "已发送")); }
+        else if (x.skipped) { out.appendChild(el("div", "skip", who + x.skipped)); }
+        else { out.appendChild(el("div", "err", who + (x.error || "发送失败"))); }
+      });
+    });
+  }, function () { b.disabled = false; });
+}
+
+// renderPreview lays out the --preview text: header lines, "---", the message.
+function renderPreview(t) {
+  var cut = t.indexOf("\n---\n");
+  var head = (cut >= 0 ? t.slice(0, cut) : t).split("\n");
+  var msg = cut >= 0 ? t.slice(cut + 5).replace(/\n$/, "") : null;
+  var info = {};
+  head.forEach(function (line) {
+    var m = /^(rule|action|reason|to):\s?(.*)$/.exec(line);
+    if (m) { info[m[1]] = m[2]; }
+  });
+  var badges = $("badges");
+  badges.textContent = "";
+  var action = info.action || "raw";
+  var names = { render: "渲染", filter: "过滤，不发到群里", raw: "原样发送" };
+  badges.appendChild(el("span", "badge " + action, names[action] || action));
+  var rule = info.rule || "none";
+  if (rule === "none") {
+    badges.appendChild(el("span", "badge", "未命中规则"));
+  } else {
+    var m = /^(\d+)\s+when:\s?(.*)$/.exec(rule);
+    badges.appendChild(el("span", "badge", m ? "规则 " + m[1] + (m[2] ? "：" + m[2] : "：所有告警") : rule));
+  }
+  if (info.to) {
+    var tnames = info.to.split(",").map(function (id) {
+      id = parseInt(id, 10);
+      var e = chanEntries.filter(function (x) { return x.id === id; })[0];
+      return entryLabel(e || { type: "", id: id });
+    });
+    badges.appendChild(el("span", "badge", "发往 " + tnames.join("、") + "（及 file、电话）"));
+  }
+  var reason = $("reason");
+  reason.hidden = !info.reason;
+  show(reason, info.reason ? "原因：" + info.reason : "");
+  var out = $("out");
+  if (msg === null) {
+    out.className = "bubble none";
+    show(out, "这条告警不会发到给人看的渠道（file、webhook、exec、电话照常收到原文）");
+  } else {
+    out.className = "bubble";
+    show(out, msg);
+  }
+  $("result").className = "result on";
+}
+
+// ---------------------------------------------------------------- rules
+
+// quote is a Go/JSON double-quoted string, so " and \ round-trip.
+function quote(s) { return JSON.stringify(String(s)); }
+function unquote(s) { return JSON.parse(s); }
+
+// splitWhen turns a when expression into rows. null means it cannot be split
+// and must be kept as raw text.
+function splitWhen(when) {
+  var s = String(when == null ? "" : when).trim();
+  if (s === "") { return []; }
+  if (s.charAt(0) === "{" && s.charAt(s.length - 1) === "}") {
+    s = s.slice(1, -1).trim();
+    if (s === "") { return []; }
+  }
+  var rows = [];
+  var i = 0;
+  while (i < s.length) {
+    while (i < s.length && (s.charAt(i) === " " || s.charAt(i) === "\t")) { i++; }
+    if (i >= s.length) { break; }
+    var start = i;
+    while (i < s.length && " \t=!~,".indexOf(s.charAt(i)) < 0) { i++; }
+    var field = s.slice(start, i);
+    while (i < s.length && (s.charAt(i) === " " || s.charAt(i) === "\t")) { i++; }
+    var op = "";
+    if (s.slice(i, i + 2) === "!=" || s.slice(i, i + 2) === "=~" || s.slice(i, i + 2) === "!~") {
+      op = s.slice(i, i + 2);
+      i += 2;
+    } else if (s.charAt(i) === "=") {
+      op = "=";
+      i++;
+    } else {
+      return null;
+    }
+    while (i < s.length && (s.charAt(i) === " " || s.charAt(i) === "\t")) { i++; }
+    if (s.charAt(i) !== '"') { return null; }
+    var q = i;
+    i++;
+    while (i < s.length) {
+      if (s.charAt(i) === "\\") { i += 2; continue; }
+      if (s.charAt(i) === '"') { break; }
+      i++;
+    }
+    if (i >= s.length || s.charAt(i) !== '"') { return null; }
+    var raw = s.slice(q, i + 1);
+    var value;
+    try { value = unquote(raw); } catch (e) { return null; }
+    i++;
+    while (i < s.length && (s.charAt(i) === " " || s.charAt(i) === "\t")) { i++; }
+    if (i < s.length) {
+      if (s.charAt(i) !== ",") { return null; }
+      i++;
+    }
+    if (!field || ops.indexOf(op) < 0) { return null; }
+    rows.push({ field: field, op: op, value: value });
+  }
+  return rows;
+}
+
+function joinWhen(rows) {
+  return rows.map(function (row) { return row.field + " " + row.op + " " + quote(row.value); }).join(", ");
+}
+
+function blankRule() {
+  return { action: "render", template: "", rows: [{ field: "kind", op: "=", value: "" }], raw: null, to: [] };
+}
+
+// A "raw" rule (send the alert as written, stop) shows as render with no
+// template: the template picker's first choice is the original JSON text.
+function ruleFrom(entry) {
+  var action = entry.action === "raw" ? "render" : (entry.action || "render");
+  var rows = splitWhen(entry.when);
+  if (rows === null) {
+    return { action: action, template: entry.template || "", rows: null, raw: entry.when || "", to: (entry.to || []).slice() };
+  }
+  return { action: action, template: entry.template || "", rows: rows, raw: null, to: (entry.to || []).slice() };
+}
+
+function entryFrom(rule) {
+  var when = rule.raw != null ? rule.raw : joinWhen(rule.rows.filter(function (row) { return row.field !== ""; }));
+  var entry = { when: when, action: rule.action };
+  if (rule.action === "render") {
+    if (rule.template) { entry.template = rule.template; } else { entry.action = "raw"; }
+    if (rule.to && rule.to.length) { entry.to = rule.to.slice().sort(function (a, b) { return a - b; }); }
+  }
+  return entry;
+}
+
+// targetRow is the "发往" line of a sending rule: no instance ticked means every
+// channel. Only numbered instances can be picked; a rule may also name an id the
+// channel list no longer has (shown struck out) until it is saved without it.
+function targetRow(rule) {
+  var row = el("div", "then targets");
+  row.appendChild(el("span", "label", "发往"));
+  // file keeps the record of everything and a phone channel has its own match,
+  // so neither can be picked: they get every alert anyway.
+  var always = { file: true, aliyunvoice: true, tencentvms: true };
+  var known = chanEntries.filter(function (e) { return e.id > 0 && !always[e.type]; });
+  var ids = known.map(function (e) { return e.id; });
+  (rule.to || []).forEach(function (id) { if (ids.indexOf(id) < 0) { known.push({ type: "", id: id }); } });
+  if (!known.length) {
+    row.appendChild(el("span", "label", chanState ? "所有渠道（新增渠道后可按编号指定）" : "所有渠道"));
+    return row;
+  }
+  var all = el("span", "chip" + (rule.to.length ? "" : " on"), "所有渠道");
+  all.onclick = function () { rule.to = []; renderRules(); };
+  row.appendChild(all);
+  known.forEach(function (e) {
+    var on = rule.to.indexOf(e.id) >= 0;
+    var chip = el("span", "chip" + (on ? " on" : "") + (e.type ? "" : " gone"), entryLabel(e));
+    chip.title = e.type ? e.type + ":" + e.id : "渠道列表里已没有这个编号";
+    chip.onclick = function () {
+      if (on) { rule.to = rule.to.filter(function (x) { return x !== e.id; }); }
+      else { rule.to = rule.to.concat([e.id]); }
+      renderRules();
+    };
+    row.appendChild(chip);
+  });
+  if (rule.to.length) { row.appendChild(el("span", "label", "（file 和电话照常收到）")); }
+  return row;
+}
+
+function markRulesDirty() {
+  $("dirty").className = "dirty" + (JSON.stringify(rules.map(entryFrom)) !== savedRules ? " on" : "");
+}
+
+function renderRules() {
+  rulesEl.textContent = "";
+  if (rules.length === 0) {
+    rulesEl.appendChild(el("li", "empty", "没有规则：所有告警原样发送"));
+  }
+  rules.forEach(function (rule, index) {
+    var li = el("li", "rule " + rule.action);
+
+    var top = el("div", "top");
+    top.appendChild(el("span", "num", "#" + (index + 1)));
+    top.appendChild(el("span", "sp"));
+    var up = btn("↑", "icon", function () { swap(index, index - 1); }, "上移");
+    up.disabled = index === 0;
+    var down = btn("↓", "icon", function () { swap(index, index + 1); }, "下移");
+    down.disabled = index === rules.length - 1;
+    top.appendChild(up);
+    top.appendChild(down);
+    top.appendChild(btn("✕", "icon danger", function () { rules.splice(index, 1); renderRules(); }, "删除规则"));
+    li.appendChild(top);
+
+    li.appendChild(el("div", "label", rule.raw == null && rule.rows.length > 1 ? "当告警同时满足以下全部条件" : "当告警满足"));
+    if (rule.raw != null) {
+      li.appendChild(el("div", "rawnote", "这条条件无法拆成行，按原文编辑："));
+      var raw = el("textarea", "code");
+      raw.rows = 2;
+      raw.value = rule.raw;
+      raw.oninput = function () { rule.raw = raw.value; markRulesDirty(); };
+      li.appendChild(raw);
+    } else {
+      if (rule.rows.length === 0) {
+        li.appendChild(el("div", "any", "（无条件：命中所有告警）"));
+      }
+      rule.rows.forEach(function (row, ri) {
+        if (ri > 0) { li.appendChild(el("div", "and", "并且")); }
+        li.appendChild(condRow(rule, row, ri));
+      });
+      li.appendChild(btn("＋ 加条件（并且）", "link", function () {
+        rule.rows.push({ field: "", op: "=", value: "" });
+        renderRules();
+      }));
+    }
+
+    var then = el("div", "then");
+    then.appendChild(el("span", "label", "则"));
+    var seg = el("div", "seg");
+    [["render", "发送"], ["filter", "过滤"]].forEach(function (a) {
+      var b = btn(a[1], rule.action === a[0] ? "on " + a[0] : "", function () { rule.action = a[0]; renderRules(); });
+      seg.appendChild(b);
+    });
+    then.appendChild(seg);
+    if (rule.action === "render") {
+      then.appendChild(el("span", "label", "用模板"));
+      var pick = el("select");
+      var empty = el("option", "", "原 JSON 文本");
+      empty.value = "";
+      pick.appendChild(empty);
+      var names = templates.slice();
+      if (rule.template && names.indexOf(rule.template) < 0) { names.push(rule.template); }
+      names.forEach(function (name) {
+        var o = el("option", "", templates.indexOf(name) < 0 ? name + "（不存在）" : name);
+        o.value = name;
+        if (rule.template === name) { o.selected = true; }
+        pick.appendChild(o);
+      });
+      pick.onchange = function () { rule.template = pick.value; markRulesDirty(); };
+      then.appendChild(pick);
+      li.appendChild(then);
+      then = targetRow(rule);
+    } else {
+      then.appendChild(el("span", "label", "不发到群里"));
+    }
+    li.appendChild(then);
+    rulesEl.appendChild(li);
+  });
+  markRulesDirty();
+}
+
+function condRow(rule, row, ri) {
+  var div = el("div", "cond");
+  var field = el("input", "field");
+  field.value = row.field;
+  field.placeholder = "字段，如 kind";
+  field.oninput = function () { row.field = field.value; markRulesDirty(); };
+  var op = el("select");
+  ops.forEach(function (name) {
+    var o = el("option", "", name);
+    o.value = name;
+    if (row.op === name) { o.selected = true; }
+    op.appendChild(o);
+  });
+  op.onchange = function () { row.op = op.value; markRulesDirty(); };
+  var value = el("input");
+  value.value = row.value;
+  value.placeholder = row.op === "=~" || row.op === "!~" ? "正则，如 disk_.*" : "值";
+  value.oninput = function () { row.value = value.value; markRulesDirty(); };
+  div.appendChild(field);
+  div.appendChild(op);
+  div.appendChild(value);
+  div.appendChild(btn("✕", "icon", function () { rule.rows.splice(ri, 1); renderRules(); }, "去掉这个条件"));
+  return div;
+}
+
+function swap(a, b) {
+  var t = rules[a];
+  rules[a] = rules[b];
+  rules[b] = t;
+  renderRules();
+}
+
+function loadRules() {
+  return api("/api/rules").then(function (r) {
+    if (!r.ok) { return failed(r); }
+    return r.json().then(function (entries) {
+      rules = entries.map(ruleFrom);
+      savedRules = JSON.stringify(rules.map(entryFrom));
+      renderRules();
+      if (chanState) { renderChannelList(); }
+    });
+  });
+}
+
+function saveRules() {
+  var body = JSON.stringify(rules.map(entryFrom));
+  api("/api/rules", { method: "PUT", body: body }).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    toast("规则已保存，下一轮发送生效");
+    return loadRules();
+  });
+}
+
+$("create").onclick = create;
+$("name").onkeydown = function (e) { if (e.key === "Enter") { create(); } };
+$("save").onclick = save;
+$("del").onclick = remove;
+text.oninput = markTemplateDirty;
+text.onkeydown = function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); } };
+$("preview").onclick = preview;
+$("preview-send").onclick = previewSend;
+$("alert").onkeydown = function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); preview(); } };
+$("add").onclick = function () { rules.push(blankRule()); renderRules(); };
+$("save-rules").onclick = saveRules;
+$("reload-rules").onclick = loadRules;
+window.onbeforeunload = function () {
+  if ($("dirty").className.indexOf("on") >= 0 || $("tdirty").className.indexOf("on") >= 0) { return "有未保存的修改"; }
+};
+loadTemplates().then(loadRules);
+
+// ---------------------------------------------------------------- channels
+//
+// The list shows the entries of ALERT_CHANNEL. A new channel gets the next free
+// number, written "feishu:3"; its variables carry the number as a suffix
+// (ALERT_FEISHU_WEBHOOK_3), so one channel type can have several instances and a
+// rule can send to some of them by number. An old bare entry ("feishu") still
+// works and reads the unsuffixed names; it has no number. Every save writes the
+// env file straight away: the channel list plus the values the form changed.
+
+var CHAN_ZH = {
+  file: "本地文件", exec: "自定义命令",
+  feishu: "飞书", dingtalk: "钉钉", wecom: "企业微信", slack: "Slack", discord: "Discord",
+  teams: "Teams", googlechat: "Google Chat", telegram: "Telegram",
+  ntfy: "ntfy", gotify: "Gotify", bark: "Bark",
+  aliyunvoice: "阿里云电话", tencentvms: "腾讯云电话",
+  email: "邮件", webhook: "通用 Webhook"
+};
+function zh(name) { return CHAN_ZH[name] || name; }
+
+var chanState = null;   // GET /api/channels as last loaded
+var chanValues = {};    // variable -> value in the file, suffixed names included
+var chanEntries = [];   // ALERT_CHANNEL as [{type, id}], id 0 for a bare entry
+var chanByName = {};    // type -> declarations
+var draft = null;       // {entry, isNew, values (by bare name), step}
+
+function entryKey(e) { return e.id ? e.type + ":" + e.id : e.type; }
+function entryLabel(e) {
+  if (!e.type) { return "#" + e.id; }
+  return (e.id ? "#" + e.id + " " : "") + zh(e.type);
+}
+function varName(v, e) { return e.id ? v.name + "_" + e.id : v.name; }
+
+function parseEntries(list) {
+  var out = [];
+  (list || "").split(",").forEach(function (item) {
+    item = item.trim().toLowerCase();
+    if (!item) { return; }
+    var parts = item.split(":");
+    var e = { type: parts[0].trim(), id: parts.length > 1 ? parseInt(parts[1], 10) || 0 : 0 };
+    if (!out.some(function (x) { return entryKey(x) === entryKey(e); })) { out.push(e); }
+  });
+  return out;
+}
+
+function loadChannels() {
+  return api("/api/channels").then(function (r) {
+    if (r.status === 404) { $("channels").className = "card"; return; }
+    if (!r.ok) { return failed(r); }
+    return r.json().then(function (data) {
+      chanState = data;
+      chanValues = data.values || {};
+      chanByName = {};
+      data.channels.forEach(function (ch) { chanByName[ch.name] = ch; });
+      chanEntries = parseEntries(data.channel);
+      $("channels").className = "card on";
+      $("preview-send").hidden = false;
+      renderChannelList();
+      if (typeof rules !== "undefined" && rules) { renderRules(); }
+    });
+  });
+}
+
+function missingCount(e) {
+  var n = 0;
+  chanByName[e.type].vars.forEach(function (v) {
+    if (v.required && !(chanValues[varName(v, e)] || "")) { n++; }
+  });
+  return n;
+}
+
+// rulesUsing is the 1-based numbers of the rules on the page that send to id.
+function rulesUsing(id) {
+  var out = [];
+  (rules || []).forEach(function (rule, i) {
+    if (rule.action === "render" && (rule.to || []).indexOf(id) >= 0) { out.push(i + 1); }
+  });
+  return out;
+}
+
+function renderChannelList() {
+  var list = $("chan-list");
+  list.textContent = "";
+  if (!chanEntries.length) {
+    list.appendChild(el("li", "empty", "还没有渠道，告警只留在告警文件里，不发往任何地方。点右上角「＋ 新增渠道」添加"));
+    return;
+  }
+  chanEntries.forEach(function (e) {
+    var ch = chanByName[e.type];
+    var row = el("li", "chan-row");
+    var title = el("div", "title");
+    title.appendChild(el("span", "num", e.id ? "#" + e.id : "未编号"));
+    title.appendChild(el("span", "zh", zh(e.type)));
+    title.appendChild(el("span", "name", entryKey(e)));
+    row.appendChild(title);
+    if (ch) {
+      var miss = missingCount(e);
+      row.appendChild(el("span", "state " + (miss ? "bad" : "ok"), miss ? "缺 " + miss + " 项必填" : "已配置"));
+    }
+    if (e.id) {
+      var used = rulesUsing(e.id);
+      if (used.length) { row.appendChild(el("span", "used", "规则 " + used.join("、") + " 在用")); }
+    } else {
+      row.appendChild(el("span", "used", "旧写法，规则不能单独指定它"));
+    }
+    row.appendChild(el("span", "sp"));
+    var result = el("div", "test-result");
+    row.appendChild(btn("发测试消息", "", function () { sendTest(entryKey(e), result); }));
+    if (ch) { row.appendChild(btn("编辑", "", function () { openEdit(e); })); }
+    row.appendChild(btn("删除", "danger", function () { removeChannel(e); }));
+    row.appendChild(result);
+    list.appendChild(row);
+  });
+}
+
+// ---- dialog
+
+function nextID() {
+  var max = 0;
+  chanEntries.forEach(function (e) { if (e.id > max) { max = e.id; } });
+  return max + 1;
+}
+
+function openCreate() {
+  draft = { entry: null, isNew: true, values: {}, step: "pick" };
+  renderDialog();
+  $("chan-dialog").showModal();
+}
+
+function openEdit(e) {
+  draft = { entry: e, isNew: false, values: copyValues(e), step: "form" };
+  renderDialog();
+  $("chan-dialog").showModal();
+}
+
+function copyValues(e) {
+  var out = {};
+  chanByName[e.type].vars.forEach(function (v) { out[v.name] = chanValues[varName(v, e)] || ""; });
+  return out;
+}
+
+// changedValues is the form's edits under the names the file uses.
+function changedValues() {
+  var out = {};
+  if (!draft || !draft.entry) { return out; }
+  var e = draft.entry;
+  chanByName[e.type].vars.forEach(function (v) {
+    var cur = draft.values[v.name] || "";
+    if (cur !== (chanValues[varName(v, e)] || "")) { out[varName(v, e)] = cur; }
+  });
+  return out;
+}
+
+function closeDialog() {
+  if (draft && draft.step === "form" && Object.keys(changedValues()).length &&
+      !confirm("有未保存的修改，确定放弃？")) { return; }
+  draft = null;
+  $("chan-dialog").close();
+}
+
+function renderDialog() {
+  var body = $("cd-body");
+  body.textContent = "";
+  show($("cd-err"), "");
+  var picking = draft.step === "pick";
+  $("cd-back").style.display = draft.isNew && !picking ? "" : "none";
+  $("cd-save").style.display = picking ? "none" : "";
+  if (picking) {
+    show($("cd-title"), "新增渠道：选择渠道方式（编号 #" + nextID() + "）");
+    body.appendChild(el("div", "shared", "同一种渠道可以加多个，比如两个飞书群各一个；规则里按编号选发往哪个。"));
+    chanState.groups.forEach(function (g) {
+      var box = el("div", "pick-group");
+      box.appendChild(el("div", "gname", g.name));
+      var opts = el("div", "opts");
+      g.channels.forEach(function (name) {
+        var count = chanEntries.filter(function (e) { return e.type === name; }).length;
+        var b = btn("", "", function () {
+          draft.entry = { type: name, id: nextID() };
+          draft.values = {};
+          draft.step = "form";
+          renderDialog();
+        });
+        b.appendChild(el("span", "", zh(name)));
+        b.appendChild(el("small", "", name + (count ? " · 已有 " + count + " 个" : "")));
+        opts.appendChild(b);
+      });
+      box.appendChild(opts);
+      body.appendChild(box);
+    });
+    return;
+  }
+  var e = draft.entry;
+  var ch = chanByName[e.type];
+  show($("cd-title"), (draft.isNew ? "新增渠道：" : "编辑渠道：") + entryLabel(e) + "（" + entryKey(e) + "）");
+  ch.vars.forEach(function (v) { body.appendChild(varRow(v, e)); });
+  if (!e.id) {
+    var others = sharedWith(e);
+    if (others.length) {
+      body.appendChild(el("div", "shared", "标 * 的变量与 " + others.join("、") + " 共用，改动对它们同样生效"));
+    }
+  } else if (ch.vars.some(function (v) { return v.shared; })) {
+    body.appendChild(el("div", "shared", "标 ↺ 的变量留空时用全局值（不带编号的同名变量）"));
+  }
+  var first = body.querySelector("input");
+  if (first) { setTimeout(function () { first.focus(); }, 0); }
+}
+
+// sharedWith lists the other bare entries that read one of e's variables. Only
+// bare entries share names; a numbered instance has its own.
+function sharedWith(e) {
+  var mine = {};
+  chanByName[e.type].vars.forEach(function (v) { mine[v.name] = true; });
+  var out = [];
+  chanEntries.forEach(function (o) {
+    if (o.id || o.type === e.type || !chanByName[o.type]) { return; }
+    if (chanByName[o.type].vars.some(function (v) { return mine[v.name]; })) { out.push(zh(o.type)); }
+  });
+  return out;
+}
+
+function isSharedBare(name, e) {
+  return !e.id && chanEntries.some(function (o) {
+    return !o.id && o.type !== e.type && chanByName[o.type] &&
+      chanByName[o.type].vars.some(function (v) { return v.name === name; });
+  });
+}
+
+function varRow(v, e) {
+  var value = draft.values[v.name] || "";
+  var row = el("div", "var" + (v.required && value === "" ? " missing" : ""));
+  var meta = el("div", "meta");
+  var title = el("div");
+  var mark = isSharedBare(v.name, e) ? " *" : (e.id && v.shared ? " ↺" : "");
+  title.appendChild(el("code", "", varName(v, e) + mark));
+  if (v.required && value === "") { title.appendChild(el("span", "req", "必填")); }
+  meta.appendChild(title);
+  meta.appendChild(el("div", "desc", v.desc + (v.default ? "（默认 " + v.default + "）" : "")));
+  var input = document.createElement("input");
+  input.value = value;
+  input.spellcheck = false;
+  input.autocomplete = "off";
+  var secret = !!v.secret;
+  input.type = secret ? "password" : "text";
+  input.placeholder = (e.id && v.shared && chanValues[v.name]) || v.default || "";
+  input.oninput = function () { draft.values[v.name] = input.value; markMissing(row, v, input.value); };
+  input.onkeydown = function (ev) { if (ev.key === "Enter") { ev.preventDefault(); saveDraft(); } };
+  var wrap = el("div", "in");
+  wrap.appendChild(input);
+  if (secret) {
+    var eye = btn("显示", "icon", function () {
+      secret = !secret;
+      input.type = secret ? "password" : "text";
+      eye.textContent = secret ? "显示" : "隐藏";
+    });
+    wrap.appendChild(eye);
+  }
+  row.appendChild(meta);
+  row.appendChild(wrap);
+  return row;
+}
+
+function markMissing(row, v, value) {
+  row.className = "var" + (v.required && value === "" ? " missing" : "");
+  var mark = row.querySelector(".req");
+  if (v.required && value === "") {
+    if (!mark) { row.querySelector(".meta div").appendChild(el("span", "req", "必填")); }
+  } else if (mark) {
+    mark.remove();
+  }
+}
+
+function putChannels(list, values) {
+  var body = JSON.stringify({ channel: list.map(entryKey).join(","), values: values });
+  return api("/api/channels", { method: "PUT", body: body });
+}
+
+function saveDraft() {
+  if (!draft || draft.step !== "form") { return; }
+  var e = draft.entry;
+  var miss = chanByName[e.type].vars.filter(function (v) { return v.required && !(draft.values[v.name] || ""); });
+  if (miss.length) {
+    show($("cd-err"), "还有必填项没填：" + miss.map(function (v) { return varName(v, e); }).join("、"));
+    return;
+  }
+  var list = chanEntries.slice();
+  if (draft.isNew) { list.push(e); }
+  var isNew = draft.isNew;
+  var save = $("cd-save");
+  save.disabled = true;
+  putChannels(list, changedValues()).then(function (r) {
+    save.disabled = false;
+    if (!r.ok) {
+      return r.text().then(function (t) { show($("cd-err"), t.trim() || ("保存失败 " + r.status)); });
+    }
+    draft = null;
+    $("chan-dialog").close();
+    toast(isNew ? "已新增 " + entryLabel(e) + "，可以点「发测试消息」验证" : entryLabel(e) + " 已保存，下一轮发送生效");
+    return loadChannels();
+  }, function () { save.disabled = false; });
+}
+
+function removeChannel(e) {
+  if (e.id) {
+    var used = rulesUsing(e.id);
+    if (used.length) {
+      toast(entryLabel(e) + " 被规则 " + used.join("、") + " 使用，先在规则里去掉它（并保存规则）再删除", true);
+      return;
+    }
+  }
+  var note = e.id ? "它的变量会一并从 env 文件删除。" : "它的变量保留在 env 文件里。";
+  if (!confirm("删除渠道「" + entryLabel(e) + "」？\n告警不再发到这里。" + note)) { return; }
+  var list = chanEntries.filter(function (x) { return entryKey(x) !== entryKey(e); });
+  var values = {};
+  if (e.id && chanByName[e.type]) {
+    chanByName[e.type].vars.forEach(function (v) {
+      if (chanValues[varName(v, e)]) { values[varName(v, e)] = ""; }
+    });
+  }
+  putChannels(list, values).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    toast("已删除 " + entryLabel(e));
+    return loadChannels();
+  });
+}
+
+function sendTest(name, result) {
+  result.className = "test-result";
+  show(result, "发送中…");
+  api("/api/channels/" + encodeURIComponent(name) + "/test", { method: "POST" }).then(function (r) {
+    return r.text().then(function (t) {
+      if (!r.ok) { result.className = "test-result err"; show(result, r.status + "  " + t.trim()); return; }
+      var reply;
+      try { reply = JSON.parse(t); } catch (e) { reply = { ok: false, error: t }; }
+      if (reply.ok) { result.className = "test-result ok"; show(result, "测试消息已发送"); }
+      else { result.className = "test-result err"; show(result, reply.error || "发送失败"); }
+    });
+  });
+}
+
+$("add-channel").onclick = openCreate;
+$("cd-save").onclick = saveDraft;
+$("cd-cancel").onclick = closeDialog;
+$("cd-close").onclick = closeDialog;
+$("cd-back").onclick = function () { draft = { entry: null, isNew: true, values: {}, step: "pick" }; renderDialog(); };
+$("chan-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); closeDialog(); });
+loadChannels();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[project]
+name = "standeside-alert"
+version = "0.1.0"
+description = "Dev-only: Python for testing trigger/python/alert_writer.py. The dispatcher is Go (cmd/alert-dispatch)."
+requires-python = "==3.12.*"
+dependencies = []
+
+[tool.uv]
+# Scripts, not an installable package: uv only manages the interpreter and venv.
+package = false
