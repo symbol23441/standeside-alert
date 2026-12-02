@@ -1,0 +1,11 @@
+# systemd *user* unit. Register with: systemctl --user link ~/standeside-alert/deploy/alert-dispatch.timer
+[Unit]
+Description=Run alert-dispatch every minute
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,5 @@
+#!/bin/sh
+# alert-emit '<one-line JSON>' — command-line form of alert_emit. Always exits 0.
+. "$(dirname "$0")/alert.sh" 2>/dev/null || exit 0
+alert_emit "$@"
+exit 0

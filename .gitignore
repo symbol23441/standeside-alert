@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+deploy/alert-dispatch.env
+.uv/
+deploy/generated/
+/bin/
+/dist/
