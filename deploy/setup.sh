@@ -5,6 +5,7 @@
 #   sh ~/standeside-alert/deploy/setup.sh [expected-version]
 #
 # Uses sudo only when /var/log/alerts or linger is not yet right (install.md step 2).
+# Running as root works but only warns: a normal deploy user is recommended.
 # Never overwrites deploy/alert-dispatch.env once it exists; only adds ALERT_RULES to it
 # when the file has no ALERT_RULES line, pointing at deploy/rules.json.
 # SELFTEST=1 additionally appends a selftest alert and checks it is sent.
@@ -26,7 +27,7 @@ die()  { echo "  FAIL  $*" >&2; exit 1; }
 step() { echo "-- $*"; }
 
 step "preflight"
-[ "$(id -u)" != 0 ] || die "run as the deploy user, not root"
+[ "$(id -u)" != 0 ] || warn "running as root: works, but a normal deploy user is recommended (install.md, conventions)"
 [ "$(uname -s)" = Linux ] || die "not Linux"
 for c in flock sha256sum systemctl loginctl; do
   command -v $c >/dev/null || die "$c not found (flock is in util-linux)"
@@ -43,17 +44,19 @@ ok "$ME, systemd $v, /var/log on $fs"
 step "alert directory and linger (sudo only if needed)"
 dir_ok() { [ "$(stat -c '%U %a' $ALERT_DIR 2>/dev/null)" = "$ME 755" ]; }
 linger_ok() { [ "$(loginctl show-user "$ME" -p Linger --value 2>/dev/null)" = yes ]; }
-need_sudo() { sudo -n true 2>/dev/null || echo "  sudo needs $ME's password for: $*"; }
+# As root, run the command directly: sudo may not be installed and is not needed.
+as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+need_sudo() { [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null || echo "  sudo needs $ME's password for: $*"; }
 if dir_ok; then ok "$ALERT_DIR owned by $ME, 755"; else
   need_sudo "create $ALERT_DIR"
-  sudo install -d -o "$ME" -g "$(id -gn)" -m 0755 $ALERT_DIR \
+  as_root install -d -o "$ME" -g "$(id -gn)" -m 0755 $ALERT_DIR \
     || die "need: sudo install -d -o $ME -g $(id -gn) -m 0755 $ALERT_DIR"
   dir_ok || die "$ALERT_DIR still not '$ME 755'"
   did "$ALERT_DIR owned by $ME, 755"
 fi
 if linger_ok; then ok "linger enabled"; else
   need_sudo "enable linger"
-  sudo loginctl enable-linger "$ME" || die "need: sudo loginctl enable-linger $ME"
+  as_root loginctl enable-linger "$ME" || die "need: sudo loginctl enable-linger $ME"
   linger_ok || die "linger still off"
   did "linger enabled"
 fi

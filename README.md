@@ -64,15 +64,14 @@ cat /tmp/alerts/alerts-sent.log                          # file 渠道把告警�
 
 ### 方式一：发布包（推荐）
 
-服务器上只放编译好的程序。在开发机上执行：
+服务器上只放编译好的程序，不需要源码和 Go。从 [Releases](https://github.com/symbol23441/standeside-alert/releases) 下载与服务器架构对应的包（x86_64 用 `linux-amd64`，aarch64 用 `linux-arm64`），然后在自己的电脑上执行：
 
 ```sh
-sh deploy/package.sh
-scp dist/standeside-alert-*-linux-amd64.tar.gz <user>@<host>:
+scp standeside-alert-*-linux-amd64.tar.gz <user>@<host>:
 ssh -t <user>@<host> 'mkdir -p pkg && tar -xzf standeside-alert-*.tar.gz -C pkg && sh pkg/standeside-alert/deploy/install.sh; rm -rf pkg standeside-alert-*.tar.gz'
 ```
 
-aarch64 的服务器把 `amd64` 换成 `arm64`。项目发布 Release 后，可以跳过第一行，直接下载打好的包。
+想用未发布的代码时，在源码目录执行 `sh deploy/package.sh` 自己打包（需要 Go 1.22+），产物在 `dist/` 下，之后的命令相同。
 
 ### 方式二：git 部署
 
@@ -82,7 +81,7 @@ aarch64 的服务器把 `amd64` 换成 `arm64`。项目发布 Release 后，可�
 sh deploy/push.sh <user>@<host>
 ```
 
-两种方式都需要开发机上有 Go 1.22+，并且能 SSH 登录服务器。在命令前加 `SELFTEST=1`（方式一加在 `sh pkg/...` 前）会在安装后发一条自检告警。两种方式的完整步骤、权限说明和故障排查见 [deploy/install.md](deploy/install.md)。
+两种方式都需要能 SSH 登录服务器；git 部署和自己打包还需要开发机上有 Go 1.22+。建议用普通用户登录，用 root 也能装，但安装时会打印一条 `WARN`。在命令前加 `SELFTEST=1`（方式一加在 `sh pkg/...` 前）会在安装后发一条自检告警。两种方式的完整步骤、权限说明和故障排查见 [deploy/install.md](deploy/install.md)。
 
 ## 配置
 

@@ -7,7 +7,7 @@
 
 ## 约定
 
-- **部署用户**：通过 SSH 登录服务器的普通用户，不用 root。下文的 `~` 指它的家目录。
+- **部署用户**：通过 SSH 登录服务器的用户，下文的 `~` 指它的家目录。建议用普通用户；用 root 也能安装，`setup.sh` 只打印一条 `WARN`，不再需要 sudo。
 - **安装目录**：`~/standeside-alert`，名字固定，systemd 单元按它找文件。
 - **告警文件**：`/var/log/alerts/alerts.ndjson`，目录属于部署用户，权限 0755；文件权限 0666，本机任何用户都能追加，只有部署用户能删除或替换。
 - **配置**：`~/standeside-alert/deploy/alert-dispatch.env`，权限 0600。安装和升级从不覆盖它，也不覆盖 `deploy/rules.json` 和 `deploy/templates/`。
@@ -37,9 +37,11 @@ sudo loginctl enable-linger "$(id -un)"
 
 可以跳过：第 4 步的 `setup.sh` 发现缺了会自己调用 sudo。sudo 要密码时，在终端里会提示输入；没有终端时脚本停下并打印 `FAIL need: sudo ...`，交给有权限的人执行后重跑即可。
 
-## 3. 生成发布包（开发机）
+## 3. 获取发布包
 
-在源码仓库里，工作区干净时执行：
+从 [Releases](https://github.com/symbol23441/standeside-alert/releases) 下载与服务器架构对应的 `tar.gz` 和 `SHA256SUMS`，放到开发机当前目录下的 `dist/`，直接进入第 4 步，不需要 Go。
+
+要用未发布的代码时，自己打包：在源码仓库里，工作区干净时执行：
 
 ```sh
 sh deploy/package.sh
