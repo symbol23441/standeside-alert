@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"standeside-alert/internal/aggregate"
 	"standeside-alert/internal/channel"
 	"standeside-alert/internal/envfile"
 )
@@ -49,6 +50,8 @@ type config struct {
 	compress       bool
 	// Post-processing for channels read by people (see internal/postproc); "" = none.
 	rulesFile string
+	// Aggregation before the rules (see internal/aggregate); "" = none.
+	aggFile string
 	// location is the zone ALERT_TZ names, or nil when it is unset. ts is shown in
 	// it; matching and the raw alert line are not.
 	location *time.Location
@@ -75,6 +78,7 @@ func loadConfig() {
 	cfg.retainDays = envInt("ALERT_RETAIN_DAYS", 30)
 	cfg.compress = os.Getenv("ALERT_COMPRESS") != "0"
 	cfg.rulesFile = os.Getenv("ALERT_RULES")
+	cfg.aggFile = os.Getenv("ALERT_AGGREGATES")
 }
 
 // webEnvKeys are the variables --web reads from ALERT_ENV_FILE. The dispatcher's
@@ -282,19 +286,48 @@ func run() int {
 		logf("%v", err) // a config error: leave the cursor where it is
 		return 1
 	}
+	if err := loadAggregates(); err != nil {
+		logf("%v", err) // a config error: the state has not been read, so the cursor stays
+		return 1
+	}
 	if err := checkRuleTargets(); err != nil {
 		logf("%v", err)
 		return 1
 	}
 	st := loadState()
+	if !aggregating() {
+		st.Aggregate = nil // aggregation is off: drop whatever an earlier run saved
+	} else {
+		if st.Aggregate == nil {
+			st.Aggregate = &aggregate.State{}
+		}
+		logNotes(aggs.Prepare(st.Aggregate))
+	}
 	retryQueues(&st)
 
 	pending := readPending(cfg.alertsFile, &st)
 	sent := 0
 	for _, p := range pending[:min(len(pending), max(cfg.batchMax, 0))] {
-		deliver(&st, mark(p.text))
+		if !aggregating() || isSelfAlert(p.text) || mark(p.text) != p.text {
+			deliver(&st, mark(p.text))
+		} else if out, failed := offerLine(&st, p.text); failed {
+			deliver(&st, mark(p.text))
+		} else {
+			logNotes(out.Notes)
+			if !out.Drop {
+				deliver(&st, p.text)
+			}
+			deliverDerived(&st, out.Derived)
+		}
 		st.Inode, st.Offset = p.inode, p.end
 		sent++
+	}
+	if aggregating() {
+		caughtUp := sent == len(pending)
+		if out, failed := tickAggregates(&st, caughtUp); !failed {
+			logNotes(out.Notes)
+			deliverDerived(&st, out.Derived)
+		}
 	}
 
 	waiting := queued(&st)

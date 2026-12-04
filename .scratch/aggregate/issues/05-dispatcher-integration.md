@@ -4,7 +4,7 @@
 
 **Blocked by:** 01、04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Files:**
 - Create: `cmd/alert-dispatch/aggregate.go`
@@ -49,7 +49,7 @@ func loadAggregates() error
 
 ## Steps
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 `cmd/alert-dispatch/aggregate_test.go`。沿用 `deliver_test.go` 的 `stub`、`setup`；另写一个辅助函数把规则 JSON 写进临时文件、设 `cfg.aggFile`、调 `loadAggregates()`。需要整轮运行的测试用 `run()`：告警文件和状态文件放 `t.TempDir()`，`chans` 直接赋 stub（`loadChannels` 在 `chans != nil` 时不重新加载）。
 
@@ -104,21 +104,21 @@ func TestAggregateStateSavedWithCursor(t *testing.T)
 1. 计数：`ALERT_AGGREGATES` 指向 `[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]`，写三条 `kind f`，跑一次发送方 → `alerts-sent.log` 新增恰好一行且含 `"kind":"burst"`、`"count":3`。
 2. 不设 `ALERT_AGGREGATES` 时，状态文件里没有 `aggregate`。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `go test ./cmd/alert-dispatch/ -run 'Aggregate|Derived|Pair|Tick|Backlog|Bypass' -v`
 Expected: FAIL（`cfg.aggFile`、`loadAggregates` 未定义）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `cfg.aggFile = os.Getenv("ALERT_AGGREGATES")`；`aggregate.go` 放 `aggs`、`loadAggregates` 和包了 `recover` 的两个小函数；`run()`、`state.go` 按"行为"改。
 
-- [ ] **Step 4: 跑全部测试**
+- [x] **Step 4: 跑全部测试**
 
 Run: `go vet ./... && go test ./... && sh tests/run.sh`
 Expected: 全部 PASS
 
-- [ ] **Step 5: 文档和配置模板**
+- [x] **Step 5: 文档和配置模板**
 
 - `deploy/alert-dispatch.env.example`：在 `ALERT_RULES` 那段后面加注释掉的一行和两行说明：
 
@@ -137,7 +137,7 @@ Expected: 全部 PASS
 - `README.md`："可定制"一条和"配置"一节各加一句，指向 `docs/CHANNELS.md` 的新一节。
 - ADR 0004 的 Status 改为 accepted。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add -A && git commit -m "Dispatcher aggregates alerts before the rules (ALERT_AGGREGATES)"

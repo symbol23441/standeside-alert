@@ -157,6 +157,99 @@ action: render
 【告警】my-app / verify_failed
 ```
 
+### 1.6 聚合
+
+`ALERT_AGGREGATES` 指向一个 JSON 文件时，发送方在规则之前先做一步聚合：把一段时间内的同类告警计数，或把一条"开始"和一条"结束"配成对，条件成立时产出一条派生告警。未设置等于没有这一步，告警照原样进入规则和渠道。派生告警不写回告警文件，像普通告警一样经过规则和渠道：过滤、渲染、分流都生效，电话渠道拿到它的 JSON；没有规则命中它时，按这一行 JSON 原样发出。
+
+```sh
+ALERT_AGGREGATES=/etc/alert/aggregates.json
+```
+
+文件是聚合规则的有序数组，每轮重新读取，改完下一轮生效。文件不存在、JSON 错、字段错、匹配器或正则无效时，发送方这一轮直接报错退出，不发送也不移动游标。空数组等于没有聚合。条件沿用 1.5 的匹配器写法，时长写成 Go 的 duration 字符串（`"5s"`、`"5m"`、`"24h"`）。
+
+共有字段：
+
+| 字段 | 必填 | 默认 | 说明 |
+| ---- | ---- | ---- | ---- |
+| `type` | 是 | | `"count"` 或 `"pair"` |
+| `name` | 是 | | 规则名，文件内唯一，只含字母、数字、`_`、`-`；状态按它保存 |
+| `original` | 否 | `"keep"` | `"keep"` 原告警照常发送；`"drop"` 原告警不发给人，任何渠道都收不到 |
+| `emit_kind` | 否 | 同 `name` | 派生告警的 `kind` |
+| `emit_fields` | 否 | 无 | 一个 JSON 对象，合并进派生告警的顶层（如 `{"level":"critical","phone_call":true}`）；不能覆盖派生告警的固定字段 |
+
+`count` 的字段：
+
+| 字段 | 必填 | 默认 | 说明 |
+| ---- | ---- | ---- | ---- |
+| `when` | 否 | 空（匹配所有） | 计入哪些告警 |
+| `by` | 否 | 无（全部算一组） | 分组字段列表，支持 `a.b`；字段不存在按空字符串 |
+| `window` | 否 | `"5m"` | 窗口长度 |
+| `threshold` | 否 | `3` | 窗口内达到这个数量时产出 |
+| `repeat` | 否 | `true` | `true`：超过阈值期间每个窗口再产出一次；`false`：只在越过阈值时产出一次 |
+
+`pair` 的字段：
+
+| 字段 | 必填 | 默认 | 说明 |
+| ---- | ---- | ---- | ---- |
+| `open` | 是 | | "开始"告警的条件 |
+| `close` | 是 | | "结束"告警的条件 |
+| `key` | 否 | 无（该规则同时只跟踪一个） | 配对键取自哪个字段，支持 `a.b` |
+| `key_regex` | 否 | 无（用整个字段值） | 对键字段做正则，取第一个捕获组；不匹配时用整个字段值 |
+| `within` | 否 | `"1m"` | 等待"结束"的时限 |
+| `repeat` | 否 | `"10m"` | 超时后每隔多久重复提醒；`"0"` 不重复 |
+| `max_wait` | 否 | `"24h"` | 超时后最多再跟踪多久，之后丢弃这条记录并记日志 |
+
+示例：
+
+```json
+[
+  {"type": "count", "name": "rest_failed_burst",
+   "when": "kind=\"rest_request_failed\", failure=\"SENT_UNKNOWN\"",
+   "by": ["host", "origin"], "window": "5m", "threshold": 3, "original": "drop"},
+
+  {"type": "pair", "name": "ws_down",
+   "open": "kind=\"ws_closed\"", "close": "kind=\"ws_reconnected\"",
+   "key": "conn", "key_regex": "^(.*)#\\d+$", "within": "5s", "original": "drop"},
+
+  {"type": "count", "name": "ws_flapping",
+   "when": "kind=\"ws_closed\"", "by": ["host"], "window": "5m", "threshold": 10},
+
+  {"type": "count", "name": "ws_down_many",
+   "when": "kind=\"ws_down\"", "window": "5m", "threshold": 3,
+   "emit_fields": {"level": "critical", "phone_call": true}}
+]
+```
+
+计数产出的派生告警：
+
+```json
+{"ts": "2026-12-04T05:02:00.000Z", "src": "alert-dispatch", "kind": "rest_failed_burst", "host": "dc02",
+ "aggregate": "rest_failed_burst", "type": "count",
+ "count": 3, "threshold": 3, "window": "5m",
+ "group": {"host": "dc02", "origin": "fapi.binance.com:443"},
+ "first_ts": "2026-12-04T05:00:00.000Z", "last_ts": "2026-12-04T05:02:00.000Z",
+ "last": {"ts": "2026-12-04T05:02:00Z", "kind": "rest_request_failed"}}
+```
+
+配对产出的派生告警：
+
+```json
+{"ts": "2026-12-03T07:26:56.705Z", "src": "alert-dispatch", "kind": "ws_down", "host": "dc02",
+ "aggregate": "ws_down", "type": "pair",
+ "key": "binance-linear-trade-dc02-00",
+ "open_ts": "2026-12-03T07:26:51.705Z", "within": "5s", "waited": "1m4s", "reminder": 0,
+ "open": {"ts": "2026-12-03T07:26:51.705Z", "kind": "ws_closed"}}
+```
+
+`src` 恒为 `"alert-dispatch"`。`window`、`within` 写的是配置里的原字符串；`waited` 是等待时长截到秒。`reminder` 是第几次重复提醒，首次为 0。
+
+两点和直觉不一样的地方：
+
+- **时限精度是一分钟。** 发送方由定时器每分钟跑一轮，所有"到时间了吗"的判断都在一轮结束时做。`within: "5s"` 不是真的等 5 秒，而是"断连出现的那一轮结束时若已过 5 秒、且还没看到重连，就产出"。
+- **水位。** 聚合记一个只前进不后退的水位，表示"已经处理到什么时刻"。告警文件本轮读到了末尾，水位才前进到当前时刻；因为 `ALERT_BATCH_MAX` 还有行没读时，水位停在最后读到的那一行。所以积压里"断连在这一轮、重连在还没读到的下一行"不会被误报成超时。没有 `ts`、`ts` 解析不了或比当前时刻还晚的行不采信，取当前水位。
+
+规则按文件顺序生效，一条的产出只交给排在它后面的聚合规则，所以"5 分钟内 3 条断连未恢复"可以写成：先配对出 `ws_down`，再对 `ws_down` 计数。发送方自己的 `dispatch_failing` 告警和解析失败的行不经过聚合。聚合执行出错时记日志、清空聚合状态，原告警照常发出。
+
 ## 2. 各渠道
 
 ### 2.1 email（SMTP 邮件）
