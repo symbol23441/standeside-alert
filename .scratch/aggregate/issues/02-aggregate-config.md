@@ -4,7 +4,7 @@
 
 **Blocked by:** 无（可与 01 并行）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Files:**
 - Create: `internal/aggregate/config.go`
@@ -49,7 +49,7 @@ type field struct {
 
 ## Steps
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 `internal/aggregate/config_test.go`，表驱动：
 
@@ -93,12 +93,12 @@ func TestLoadMissingFile(t *testing.T)
 // 路径不存在 → error
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `go test ./internal/aggregate/ -v`
 Expected: FAIL（包不存在或函数未定义）
 
-- [ ] **Step 3: 实现 `config.go`**
+- [x] **Step 3: 实现 `config.go`**
 
 - 包注释说明：聚合在规则之前；两种类型；配置错误在 `Load` 报出。
 - 每条规则先解成 `map[string]json.RawMessage`，按类型核对允许的键集合，这样未知字段和放错类型的字段都能报错。
@@ -107,12 +107,12 @@ Expected: FAIL（包不存在或函数未定义）
 - `repeat`：count 是 JSON 布尔；pair 是时长字符串，`"0"` 表示不重复。
 - `def`：把这条规则填完默认值后的各字段按固定顺序 `json.Marshal` 得到的字符串。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `go vet ./internal/aggregate/ && go test ./internal/aggregate/ -v`
 Expected: PASS
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add internal/aggregate && git commit -m "aggregate: parse and check the aggregate rules file"
