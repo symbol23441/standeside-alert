@@ -1,0 +1,23 @@
+[
+  {
+    "type": "pair",
+    "name": "ws_down",
+    "open": "kind=\"ws_closed\"",
+    "close": "kind=\"ws_reconnected\"",
+    "key": "conn",
+    "key_regex": "^(.*)#\\d+$",
+    "within": "5s",
+    "original": "drop"
+  },
+  {
+    "type": "count",
+    "name": "ws_down_many",
+    "when": "kind=\"ws_down\"",
+    "window": "5m",
+    "threshold": 3,
+    "emit_fields": {
+      "level": "critical",
+      "phone_call": true
+    }
+  }
+]

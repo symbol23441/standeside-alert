@@ -1,0 +1,6 @@
+[2026-12-03T07:26:51.705Z] line 1: dropped by ws_down
+[2026-12-03T07:26:52.155Z] line 2: dropped by ws_down
+[2026-12-03T07:30:00.000Z] line 3: dropped by ws_down
+[2026-12-03T07:30:05.000Z] derived by ws_down (at run 2026-12-03T07:31:00.000Z)
+  {"ts":"2026-12-03T07:30:05.000Z","src":"alert-dispatch","kind":"ws_down","host":"HOST","aggregate":"ws_down","type":"pair","key":"binance-linear-trade-dc02-bc302f23-4ba5-4455-8bd0-f6317c041f2d-01","open_ts":"2026-12-03T07:30:00.000Z","within":"5s","waited":"1m0s","reminder":0,"open":{"ts":"2026-12-03T07:30:00.000Z","src":"collector","kind":"ws_closed","host":"dc02","pid":2655026,"unit":"binance/linear/trade","conn":"binance-linear-trade-dc02-bc302f23-4ba5-4455-8bd0-f6317c041f2d-01#1","reason":"remote","lived_ms":11191993,"frames":2705297,"streams":1,"close_code":1006,"close_reason":null,"subscribed":["btcusdt@trade"],"subscribed_omitted":0}}
+3 line(s), 0 kept, 3 dropped, 1 derived

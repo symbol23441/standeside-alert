@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Files:**
 - Create: `cmd/alert-dispatch/replay.go`
@@ -62,7 +62,7 @@ func replay(in io.Reader, extra time.Duration, out, errw io.Writer) int
 
 ## Steps
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 `cmd/alert-dispatch/testdata/replay/` 下三组输入和期望输出：
 
@@ -101,27 +101,27 @@ func TestReplayWithoutAggregates(t *testing.T)
 
 `tests/run.sh` 加一个用例：对一个两行的输入跑 `--replay`，断言退出码 0、状态文件和 `alerts-sent.log` 与之前逐字节相同（照现有 `--preview` 用例的写法）。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `go test ./cmd/alert-dispatch/ -run TestReplay -v`
 Expected: FAIL（`replay` 未定义）
 
-- [ ] **Step 3: 实现 `replay.go` 和 `main` 里的分支**
+- [x] **Step 3: 实现 `replay.go` 和 `main` 里的分支**
 
 `main` 里的分支放在 `--preview` 之后：解析可选的 `--replay-for <时长>`（`time.ParseDuration`，错了就打印用法并退出 2）和可选的文件名；依次 `loadTimezone`、`loadRules`、`loadAggregates`，任何一个出错都按配置错误返回 1。回放不调用 `loadChannels`、`loadState`。
 
-- [ ] **Step 4: 跑全部测试**
+- [x] **Step 4: 跑全部测试**
 
 Run: `go vet ./... && go test ./... && sh tests/run.sh`
 Expected: 全部 PASS
 
-- [ ] **Step 5: 文档**
+- [x] **Step 5: 文档**
 
 - `docs/CHANNELS.md` 的"聚合"一节末尾加"上线前验证"：命令、一段示例输出（取自 `ws.want`）、"按每分钟一轮模拟""`--replay-for` 用来看重复提醒""`--preview` 仍然只看单条告警、不经过聚合"三点。
 - `README.md` 的命令表加一行 `alert-dispatch --replay [--replay-for 时长] [文件]`。
 - `cmd/alert-dispatch/main.go` 文件头的用法注释加一行。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add -A && git commit -m "alert-dispatch --replay: simulate aggregation over a stretch of alerts"

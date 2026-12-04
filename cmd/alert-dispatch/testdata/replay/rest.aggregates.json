@@ -1,0 +1,14 @@
+[
+  {
+    "type": "count",
+    "name": "rest_failed_burst",
+    "when": "kind=\"rest_request_failed\", failure=\"SENT_UNKNOWN\"",
+    "by": [
+      "host",
+      "origin"
+    ],
+    "window": "5m",
+    "threshold": 3,
+    "original": "drop"
+  }
+]

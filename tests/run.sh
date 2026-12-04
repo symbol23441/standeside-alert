@@ -222,4 +222,13 @@ ALERTS_FILE="$A/alerts.ndjson" alert_emit '{"kind":"f","n":4}'
 ALERTS_FILE="$A/alerts.ndjson" ALERT_STATE_FILE="$A/state" ALERT_SENT_LOG="$A/sent.log" "$D" 2>/dev/null || fail "run without aggregates"
 grep -q aggregate "$A/state" && fail "state file has aggregate without ALERT_AGGREGATES"
 
+# 21. --replay prints what aggregation would do and touches neither the state file nor the sent log
+printf '%s\n' '{"ts":"2026-12-04T05:00:00Z","kind":"f"}' '{"ts":"2026-12-04T05:01:00Z","kind":"f"}' > "$T/replay.ndjson"
+cp "$T/.alert-dispatch.state" "$T/state.before"
+cp "$SENT" "$T/sent.before"
+ALERT_AGGREGATES="$AGGS" "$D" --replay "$T/replay.ndjson" > "$T/replay.out" || fail "replay exit"
+cmp -s "$T/.alert-dispatch.state" "$T/state.before" || fail "replay changed the state file"
+cmp -s "$SENT" "$T/sent.before" || fail "replay changed the sent log"
+grep -q '2 line(s), 0 kept, 2 dropped, 0 derived' "$T/replay.out" || fail "replay output"
+
 echo "all tests passed"

@@ -1,0 +1,12 @@
+[
+  {
+    "type": "pair",
+    "name": "ws_down",
+    "open": "kind=\"ws_closed\"",
+    "close": "kind=\"ws_reconnected\"",
+    "key": "conn",
+    "key_regex": "^(.*)#\\d+$",
+    "within": "5s",
+    "original": "drop"
+  }
+]

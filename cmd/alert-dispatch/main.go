@@ -6,6 +6,7 @@
 //
 // alert-dispatch --test [text] sends one test message through ALERT_CHANNEL and exits.
 // alert-dispatch --preview [alert JSON] prints one alert's post-processing and sends nothing.
+// alert-dispatch --replay [--replay-for duration] [file] simulates aggregation over NDJSON and sends nothing.
 // alert-dispatch --web [addr] serves the configuration page. The address is the
 // flag, else ALERT_WEB_LISTEN, else 127.0.0.1:8099. A loopback listen checks Host
 // and needs no token; any other listen requires ALERT_WEB_TOKEN.
@@ -202,6 +203,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--preview" {
 		os.Exit(preview(strings.Join(os.Args[2:], " "), os.Stdin, os.Stdout, os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--replay" {
+		os.Exit(replayMain(os.Args[2:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--web" {
 		if err := applyWebEnvFile(); err != nil {

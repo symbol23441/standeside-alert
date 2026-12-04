@@ -213,6 +213,7 @@ host: db1
 | `alert-dispatch` | 发送一次：读取新增的告警并发到各渠道。平时由定时器每分钟调用 |
 | `alert-dispatch --test [文字]` | 给每个已配置的渠道发一条测试消息 |
 | `alert-dispatch --preview [告警 JSON]` | 预览一条告警命中哪条规则、发出去是什么样，不实际发送 |
+| `alert-dispatch --replay [--replay-for 时长] [文件]` | 用一段告警模拟聚合和规则，看每条的去留和派生告警，不实际发送 |
 | `alert-dispatch --web [地址]` | 启动配置网页，默认只监听 `127.0.0.1:8099` |
 | `alert emit <kind> [key=value ...]` | 写一条告警 |
 | `alert run [--src 名字] -- <命令>` | 运行命令，失败时写一条告警 |
