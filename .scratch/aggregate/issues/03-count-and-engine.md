@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Files:**
 - Create: `internal/aggregate/state.go`、`engine.go`、`count.go`、`derived.go`
@@ -82,7 +82,7 @@ type countGroup struct {
 
 ## Steps
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 辅助函数：`at(s string) time.Time` 解析 `"05:38:46"` 为 2026-12-04 的 UTC 时刻；`ev(kind, ts string, kv ...string) string` 拼一行告警。断言派生告警时先 `json.Unmarshal` 再比字段，另有一条测试专门比整行字符串。
 
@@ -166,21 +166,21 @@ func TestStateRoundTrips(t *testing.T)
 // json.Marshal(State) 再 Unmarshal，继续 Offer 的结果与不经过序列化时相同
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `go test ./internal/aggregate/ -v`
 Expected: FAIL（`Offer`、`Tick`、`Prepare` 未定义）
 
-- [ ] **Step 3: 实现 `derived.go`、`state.go`、`count.go`、`engine.go`**
+- [x] **Step 3: 实现 `derived.go`、`state.go`、`count.go`、`engine.go`**
 
 按"行为"一节。`engine.go` 里对 `typ == "pair"` 的规则暂时什么都不做（任务 04 补）。`derived.go` 手工拼 JSON 以保证字段顺序，值用 `json.Marshal` 编码。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `go vet ./internal/aggregate/ && go test ./internal/aggregate/ -v`
 Expected: PASS
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add internal/aggregate && git commit -m "aggregate: watermark, state, count rules and ordered chaining"
