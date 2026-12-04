@@ -6,6 +6,13 @@ import (
 	"time"
 )
 
+// jsonKey encodes a field name as a JSON string. encoding/json, not
+// strconv.Quote: a key with a control character must stay valid JSON.
+func jsonKey(key string) []byte {
+	b, _ := json.Marshal(key)
+	return b
+}
+
 // formatTime writes a Unix-millisecond moment as UTC with millisecond precision.
 func formatTime(ms int64) string {
 	return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
@@ -38,7 +45,7 @@ func appendField(b []byte, key string, value json.RawMessage) []byte {
 	if len(b) > 1 {
 		b = append(b, ',')
 	}
-	b = strconv.AppendQuote(b, key)
+	b = append(b, jsonKey(key)...)
 	b = append(b, ':')
 	return append(b, value...)
 }

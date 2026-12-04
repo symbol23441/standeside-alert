@@ -353,3 +353,22 @@ func TestDerivedLineIsStable(t *testing.T) {
 		t.Fatalf("line mismatch\n got %s\nwant %s", out.Derived[0], want)
 	}
 }
+
+func TestDerivedKeyIsJSON(t *testing.T) {
+	rs, err := check([]byte(`[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":1,"window":"5m","emit_fields":{"a\u0001b":1}}]`), Options{Host: "dc02"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := rs.Offer(&State{}, ev("f", "2026-12-04T05:00:00Z"), at("06:00:00"))
+	if len(out.Derived) != 1 {
+		t.Fatalf("derived %d", len(out.Derived))
+	}
+	line := out.Derived[0]
+	if !json.Valid([]byte(line)) {
+		t.Fatalf("derived line is not valid JSON: %s", line)
+	}
+	m := mustObj(t, line)
+	if num(m, "a\x01b") != 1 {
+		t.Fatalf("decoded key missing: %v", m)
+	}
+}

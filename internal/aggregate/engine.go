@@ -58,9 +58,7 @@ func (rs *Rules) Tick(st *State, now time.Time, caughtUp bool) Out {
 	for i := 0; i < len(rs.rules); i++ {
 		r := &rs.rules[i]
 		raw, derived, notes := rs.tickRule(r, st)
-		if r.typ != "pair" {
-			st.Rules[r.name] = raw
-		}
+		st.Rules[r.name] = raw
 		out.Notes = append(out.Notes, notes...)
 		// Produced now, so the rules after i see them before they tick.
 		for _, d := range derived {
@@ -101,9 +99,6 @@ func (rs *Rules) offerFrom(st *State, p pending, queue *[]pending, out Out) Out 
 	for i := p.start; i < len(rs.rules); i++ {
 		r := &rs.rules[i]
 		raw, matched, derived, notes := rs.offerRule(r, st.Rules[r.name], p.a, st.Watermark)
-		if r.typ == "pair" {
-			continue
-		}
 		st.Rules[r.name] = raw
 		out.Notes = append(out.Notes, notes...)
 		if matched && r.drop {
@@ -128,7 +123,9 @@ func (rs *Rules) offerRule(r *rule, raw json.RawMessage, a alert, wm int64) (jso
 	switch r.typ {
 	case "count":
 		return r.offerCount(raw, a, wm, rs.opts.Host)
-	default: // "pair" does nothing until task 04
+	case "pair":
+		return r.offerPair(raw, a, wm, rs.opts.Host)
+	default:
 		return raw, false, nil, nil
 	}
 }
@@ -137,6 +134,8 @@ func (rs *Rules) tickRule(r *rule, st *State) (json.RawMessage, []string, []stri
 	switch r.typ {
 	case "count":
 		return r.tickCount(st.Rules[r.name], st.Watermark, rs.opts.Host)
+	case "pair":
+		return r.tickPair(st.Rules[r.name], st.Watermark, rs.opts.Host)
 	default:
 		return st.Rules[r.name], nil, nil
 	}

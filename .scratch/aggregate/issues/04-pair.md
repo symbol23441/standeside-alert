@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Files:**
 - Create: `internal/aggregate/pair.go`
@@ -49,7 +49,7 @@ type pairRecord struct {
 
 ## Steps
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 规则（除非另说）：
 `{"type":"pair","name":"ws_down","open":"kind=\"ws_closed\"","close":"kind=\"ws_reconnected\"","key":"conn","key_regex":"^(.*)#\\d+$","within":"5s"}`
@@ -107,19 +107,19 @@ func TestPairThenCount(t *testing.T)
 //   → Derived 共四条：三条 ws_down（按键的顺序）后跟一条 ws_down_many（count 3）
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `go test ./internal/aggregate/ -run TestPair -v`
 Expected: FAIL（配对规则被忽略，没有产出）
 
-- [ ] **Step 3: 实现 `pair.go`，在 `engine.go` 里分派**
+- [x] **Step 3: 实现 `pair.go`，在 `engine.go` 里分派**
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `go vet ./internal/aggregate/ && go test ./internal/aggregate/ -v`
 Expected: PASS（含任务 03 的全部测试）
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add internal/aggregate && git commit -m "aggregate: pair rules with timeout and reminders"

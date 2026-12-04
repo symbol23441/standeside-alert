@@ -61,9 +61,16 @@ func stateUnusable(r *rule, raw json.RawMessage) (string, bool) {
 			return r.name + ": definition changed, state reset", true
 		}
 		return "", false
+	case "pair":
+		var ps pairState
+		if err := json.Unmarshal(raw, &ps); err != nil {
+			return r.name + ": state unreadable, reset", true
+		}
+		if ps.Def != r.def {
+			return r.name + ": definition changed, state reset", true
+		}
+		return "", false
 	default:
-		// Pair state arrives with task 04. Until then a pair rule keeps whatever
-		// was stored, as long as it is JSON; a definition check needs its shape.
 		if !json.Valid(raw) {
 			return r.name + ": state unreadable, reset", true
 		}
