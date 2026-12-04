@@ -93,21 +93,14 @@ func ID(c Channel) int {
 	return 0
 }
 
-// Records reports whether c keeps the local record of every alert (the file
-// channel): rules that pick channels never leave it out.
-func Records(c Channel) bool {
-	_, ok := c.(interface{ KeepsRecord() })
-	return ok
-}
-
-// PlacesCalls reports whether c is a phone-call channel. Its own match decides
-// what it calls about; rules that pick channels never leave it out.
+// PlacesCalls reports whether c is a phone-call channel. It gets the alert JSON
+// instead of the rendered message, because a call speaks fields of a voice
+// template; filtering and routing still apply to it.
 func PlacesCalls(c Channel) bool {
 	_, ok := c.(interface{ PlacesCall() })
 	return ok
 }
 
-func (*File) KeepsRecord()       {}
 func (*AliyunVoice) PlacesCall() {}
 func (*TencentVMS) PlacesCall()  {}
 

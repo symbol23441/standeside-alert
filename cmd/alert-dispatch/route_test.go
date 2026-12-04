@@ -8,37 +8,31 @@ import (
 	"standeside-alert/internal/channel"
 )
 
-// Stubs for channel instances: an id, and the record and phone markers.
-type personAt struct {
-	person
-	id int
-}
-
-func (p *personAt) InstanceID() int { return p.id }
-
-type hookAt struct {
+// Stubs for channel instances: an id, and the phone marker.
+type at struct {
 	stub
 	id int
 }
 
-func (h *hookAt) InstanceID() int { return h.id }
+func (a *at) InstanceID() int { return a.id }
 
-type recorder struct{ stub }
+type caller struct {
+	stub
+	id int
+}
 
-func (*recorder) KeepsRecord() {}
-
-type caller struct{ stub }
+func (c *caller) InstanceID() int { return c.id }
 
 func (*caller) PlacesCall() {}
 
-// A rule with "to" sends only to those instances, the file channel and phone
-// calls aside; an alert no rule picks goes to every channel.
+// A rule with "to" sends only to those instances, phone calls included; an
+// alert no rule picks goes to every channel.
 func TestRuleSendsToChosenInstances(t *testing.T) {
-	p1 := &personAt{person{stub{name: "feishu:1"}}, 1}
-	p2 := &personAt{person{stub{name: "feishu:2"}}, 2}
-	h3 := &hookAt{stub{name: "webhook:3"}, 3}
-	rec := &recorder{stub{name: "file:4"}}
-	call := &caller{stub{name: "aliyunvoice"}}
+	p1 := &at{stub{name: "feishu:1"}, 1}
+	p2 := &at{stub{name: "feishu:2"}, 2}
+	h3 := &at{stub{name: "webhook:3"}, 3}
+	rec := &at{stub{name: "file:4"}, 4}
+	call := &caller{stub{name: "aliyunvoice"}, 5}
 	_, st := setup(t, 10)
 	chans = []channel.Channel{p1, p2, h3, rec, call}
 	loadRulesJSON(t, `[
@@ -60,14 +54,37 @@ func TestRuleSendsToChosenInstances(t *testing.T) {
 	check("feishu:1", p1.got, []string{c})
 	check("feishu:2", p2.got, []string{"R a", c})
 	check("webhook:3", h3.got, []string{b, c})
-	check("file", rec.got, []string{a, b, c})
-	check("voice", call.got, []string{a, b, c})
+	check("file", rec.got, []string{c})
+	check("voice", call.got, []string{c})
+}
+
+// A raw rule naming one instance reaches only that instance, a phone included.
+func TestRouteAppliesToEveryChannel(t *testing.T) {
+	feishu := &at{stub{name: "feishu"}, 1}
+	hook := &at{stub{name: "webhook"}, 2}
+	call := &caller{stub{name: "phone"}, 3}
+	file := &at{stub{name: "file"}, 4}
+	_, st := setup(t, 10)
+	chans = []channel.Channel{feishu, hook, call, file}
+	loadRulesJSON(t, `[{"when":"","action":"raw","to":[2]}]`, nil)
+
+	deliver(st, `{"kind":"a"}`)
+	check := func(name string, got []string, want int) {
+		t.Helper()
+		if len(got) != want {
+			t.Errorf("%s got %q, want %d line(s)", name, got, want)
+		}
+	}
+	check("feishu", feishu.got, 0)
+	check("file", file.got, 0)
+	check("phone", call.got, 0)
+	check("webhook", hook.got, 1)
 }
 
 // A rule naming an id ALERT_CHANNEL does not have is a config error at start.
 func TestRuleTargetsMustExist(t *testing.T) {
 	_, _ = setup(t, 10)
-	chans = []channel.Channel{&hookAt{stub{name: "webhook:3"}, 3}}
+	chans = []channel.Channel{&at{stub{name: "webhook:3"}, 3}}
 	loadRulesJSON(t, `[{"action":"raw","to":[3]}]`, nil)
 	if err := checkRuleTargets(); err != nil {
 		t.Fatalf("existing id: %v", err)

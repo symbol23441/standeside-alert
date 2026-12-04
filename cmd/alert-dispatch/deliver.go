@@ -82,15 +82,15 @@ func loadRules() error {
 	return nil
 }
 
-// peopleMessage is what a channel read by people gets from a line that is already
-// marked: the dispatcher's own failure alert goes out as written, otherwise the
-// rules decide, and the result is truncated. filtered means no message at all.
+// ruleMessage is what the rules make of a line that is already marked: the
+// dispatcher's own failure alert goes out as written, otherwise the rules
+// decide, and the result is truncated. filtered means no message at all.
 // It only reads; sending and logging the fallback stay with the caller.
-func peopleMessage(line string) (text string, filtered bool, res postproc.Result) {
+func ruleMessage(line string) (text string, filtered bool, res postproc.Result) {
 	return previewMessage(line, rules, cfg.maxMsgBytes)
 }
 
-// previewMessage is peopleMessage for one rule set and one size limit, so a
+// previewMessage is ruleMessage for one rule set and one size limit, so a
 // caller that holds neither the package rules nor cfg can still compute it.
 func previewMessage(line string, rs *postproc.Rules, maxBytes int) (text string, filtered bool, res postproc.Result) {
 	if rs == nil || isSelfAlert(line) {
@@ -106,11 +106,11 @@ func previewMessage(line string, rs *postproc.Rules, maxBytes int) (text string,
 	return clipTo(line, maxBytes), false, res
 }
 
-// forPeople is the message for channels read by people, or "" when the alert is
-// filtered out. A fallback to the alert as written is logged here, on the way to
-// a send; peopleMessage itself only decides.
-func forPeople(line string) (string, bool, []int) {
-	text, filtered, res := peopleMessage(line)
+// message is the message every channel gets, or "" when the alert is filtered
+// out. A fallback to the alert as written is logged here, on the way to a send;
+// ruleMessage itself only decides.
+func message(line string) (string, bool, []int) {
+	text, filtered, res := ruleMessage(line)
 	if res.Reason != "" {
 		logf("rule %d: %s; sending the alert as written", res.Rule+1, res.Reason)
 	}
@@ -118,11 +118,10 @@ func forPeople(line string) (string, bool, []int) {
 }
 
 // receives reports whether c gets an alert whose deciding rule sends to the
-// instance ids in to. No ids means every channel. The file channel keeps the
-// record of every alert and a phone channel has its own match, so a rule never
-// leaves either out.
+// instance ids in to. No ids means every channel; otherwise only a channel whose
+// instance id is listed, with no exception.
 func receives(c channel.Channel, to []int) bool {
-	if len(to) == 0 || channel.Records(c) || channel.PlacesCalls(c) {
+	if len(to) == 0 {
 		return true
 	}
 	id := channel.ID(c)
@@ -218,31 +217,31 @@ func enqueue(st *state, name string, it retryItem) {
 }
 
 // deliver offers one new line to every channel; failures go to that channel's queue.
-// Channels read by people get it post-processed; the queue keeps the message as sent,
-// so a retry resends exactly that.
+// A filtered alert goes to none of them. A phone channel gets the alert JSON; every
+// other channel gets the rules' result. The queue keeps the message as sent, so a
+// retry resends exactly that.
 func deliver(st *state, line string) {
-	raw := truncate(line)
-	people, filtered, to := forPeople(line)
+	text, filtered, to := message(line)
+	if filtered {
+		return // not sent, not queued, not logged as failed
+	}
 	for _, c := range chans {
 		if !receives(c, to) {
 			continue // the deciding rule sends elsewhere
 		}
-		text := raw
-		if channel.ForPeople(c) {
-			if filtered {
-				continue // not sent, not queued, not logged as failed
-			}
-			text = people
+		sent := text
+		if channel.PlacesCalls(c) {
+			sent = truncate(line)
 		}
 		name := c.Name()
 		if len(st.Retry[name]) > 0 {
-			enqueue(st, name, retryItem{Text: text})
+			enqueue(st, name, retryItem{Text: sent})
 			continue
 		}
-		if attempt(c, text) == nil {
+		if attempt(c, sent) == nil {
 			continue
 		}
-		if it := (retryItem{Text: text}); failed(name, &it) {
+		if it := (retryItem{Text: sent}); failed(name, &it) {
 			enqueue(st, name, it)
 		}
 	}

@@ -4,7 +4,7 @@
 
 **Blocked by:** 无
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Files:**
 - Modify: `cmd/alert-dispatch/deliver.go`（`peopleMessage`、`forPeople`、`receives`、`deliver`）
@@ -25,7 +25,7 @@
 
 ## Steps
 
-- [ ] **Step 1: 改写和新增测试（先失败）**
+- [x] **Step 1: 改写和新增测试（先失败）**
 
 `cmd/alert-dispatch/deliver_test.go`，用现有的 `stub` 和 `setup`。测试里需要一个"电话"假渠道：
 
@@ -61,36 +61,36 @@ func TestSelfAlertReachesEveryChannel(t *testing.T)
 
 删除或改写现有的 `TestFilteredAlertSkipsPeopleChannels`、`TestPeopleGetRenderedOthersGetRaw`、`TestWithoutRulesPeopleGetRaw`，以及 `route_test.go`、`internal/channel/*_test.go` 里断言 `ForPeople`、`Records` 或"file/电话不受 `to` 影响"的用例。带实例 id 的 stub 怎么建，照 `route_test.go` 现有做法。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `go test ./cmd/alert-dispatch/ -run 'TestEveryTextChannelGetsRendered|TestFilteredAlertReachesNoChannel|TestRouteAppliesToEveryChannel' -v`
 Expected: FAIL（file、webhook 收到的是原文；被过滤的告警仍到达 file 和 phone）
 
-- [ ] **Step 3: 改 `deliver.go`**
+- [x] **Step 3: 改 `deliver.go`**
 
 - `forPeople` 改名 `message`，`peopleMessage` 改名 `ruleMessage`（`preview.go`、`web.go` 的调用处一起改）。
 - `receives` 按上面 Interfaces 的定义改。
 - `deliver`：先 `text, filtered, to := message(line)`；`filtered` 直接返回；循环里 `channel.PlacesCalls(c)` 的渠道发 `truncate(line)`，其余发 `text`。重试入队逻辑不动。
 
-- [ ] **Step 4: 删 `ForPeople`、`Records` 及其方法，修编译**
+- [x] **Step 4: 删 `ForPeople`、`Records` 及其方法，修编译**
 
 `web.go` 预览发送的 switch 改成：被过滤 → 所有渠道都报"已过滤，不发送"；电话 → 保持现有处理；其余 → 发规则的结果。`index.html:485` 的文案改为"这条告警被过滤，不会发到任何渠道"。
 
-- [ ] **Step 5: 端到端测试**
+- [x] **Step 5: 端到端测试**
 
 `tests/run.sh` 里凡是断言"配了规则后 file 渠道仍记录原文 / 仍记录被过滤的告警"的用例，改成断言 `alerts-sent.log` 里是渲染结果、且没有被过滤的那条。
 
 Run: `go vet ./... && go test ./... && sh tests/run.sh`
 Expected: 全部 PASS
 
-- [ ] **Step 6: 文档**
+- [x] **Step 6: 文档**
 
 - `docs/DESIGN.md` 3.3 流程里"给人看的渠道 → 后处理的结果；其他渠道 → 原文"改为"电话渠道 → 告警 JSON；其他渠道 → 后处理的结果"；3.9 里"只作用于给人看的渠道……"那一条和 `filter` 那一条按 spec 的表改写。
 - `GLOSSARY.md`："后处理""规则"的定义里去掉渠道例外；如有"给人看的渠道"词条，删除。
 - `docs/CHANNELS.md:89` 一带按 spec 的表改写，并加一句"下游需要原文时写一条 `raw` 规则并用 `to` 指定"。
 - ADR 0005 的 Status 改为 accepted。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add -A && git commit -m "Rules apply to every channel; phone channels only skip rendering"

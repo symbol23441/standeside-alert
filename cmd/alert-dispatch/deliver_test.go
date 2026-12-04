@@ -150,10 +150,10 @@ func TestRetryQueuesSurviveStateFile(t *testing.T) {
 	}
 }
 
-// person is a stub channel whose messages people read, so it gets post-processed alerts.
-type person struct{ stub }
+// phone is a stub that counts as a phone-call channel.
+type phone struct{ stub }
 
-func (*person) ReadByPeople() {}
+func (*phone) PlacesCall() {}
 
 // withRules loads a rules file rendering every alert with tmpl.
 func withRules(t *testing.T, tmpl string) {
@@ -184,26 +184,23 @@ func loadRulesJSON(t *testing.T, body string, templates map[string]string) {
 	t.Cleanup(func() { rules = nil })
 }
 
-// A filtered alert is not sent to and not queued for a people channel. A raw channel
-// still gets the line, and the cursor moves on as it does for a delivered line.
-func TestFilteredAlertSkipsPeopleChannels(t *testing.T) {
-	p, raw := &person{stub{name: "p"}}, &stub{name: "raw"}
-	_, st := setup(t, 10, &p.stub, raw)
-	chans[0] = p
-	loadRulesJSON(t, `[{"when": "kind=\"heartbeat\"", "action": "filter"}]`, nil)
+// A filtered alert reaches no channel, and the cursor still moves on.
+func TestFilteredAlertReachesNoChannel(t *testing.T) {
+	file, hook, feishu := &stub{name: "file"}, &stub{name: "webhook"}, &stub{name: "feishu"}
+	call := &phone{stub{name: "phone"}}
+	_, st := setup(t, 10, file, hook, feishu, &call.stub)
+	chans[3] = call
+	loadRulesJSON(t, `[{"when": "kind=\"hb\"", "action": "filter"}]`, nil)
 
-	line := `{"kind":"heartbeat","src":"a"}`
-	voice := &stub{name: "voice"}
-	chans = append(chans, voice) // a phone channel is not for people: its own match decides
+	line := `{"kind":"hb"}`
 	deliver(st, line)
-	if len(p.got) != 0 {
-		t.Fatalf("person got %q, want nothing", p.got)
+	for _, c := range []*stub{file, hook, feishu, &call.stub} {
+		if len(c.got) != 0 {
+			t.Fatalf("%s got %q, want nothing", c.name, c.got)
+		}
 	}
-	if len(st.Retry["p"]) != 0 {
-		t.Fatalf("person queue %v, want empty", st.Retry["p"])
-	}
-	if want := []string{line}; !reflect.DeepEqual(raw.got, want) || !reflect.DeepEqual(voice.got, want) {
-		t.Fatalf("raw got %q, voice got %q", raw.got, voice.got)
+	if len(st.Retry) != 0 {
+		t.Fatalf("retry queues %v, want empty", st.Retry)
 	}
 	if tally.failed != 0 {
 		t.Fatalf("failed attempts %d, want 0", tally.failed)
@@ -224,99 +221,112 @@ func TestFilteredAlertSkipsPeopleChannels(t *testing.T) {
 	if st2.Offset != int64(len(line)+1) {
 		t.Fatalf("cursor offset %d, want %d", st2.Offset, len(line)+1)
 	}
-	if len(p.got) != 0 || len(st2.Retry) != 0 {
-		t.Fatalf("after run: person got %q, queues %v", p.got, st2.Retry)
+	for _, c := range []*stub{file, hook, feishu, &call.stub} {
+		if len(c.got) != 0 {
+			t.Fatalf("after run: %s got %q", c.name, c.got)
+		}
 	}
-	if want := []string{line, line}; !reflect.DeepEqual(raw.got, want) || !reflect.DeepEqual(voice.got, want) {
-		t.Fatalf("raw got %q, voice got %q", raw.got, voice.got)
+	if len(st2.Retry) != 0 {
+		t.Fatalf("after run: queues %v", st2.Retry)
 	}
 }
 
-// A people channel that is already retrying does not grow its queue for a filtered alert.
+// A channel that is already retrying does not grow its queue for a filtered alert.
 func TestFilteredAlertNotQueuedWhileRetrying(t *testing.T) {
-	p := &person{stub{name: "p", down: true}}
-	_, st := setup(t, 10, &p.stub)
-	chans[0] = p
+	p := &stub{name: "file", down: true}
+	_, st := setup(t, 10, p)
 	loadRulesJSON(t, `[{"when": "kind=\"heartbeat\"", "action": "filter"}]`, nil)
 
 	deliver(st, `{"kind":"lag"}`)
 	deliver(st, `{"kind":"heartbeat"}`)
-	if q := st.Retry["p"]; len(q) != 1 || q[0].Text != `{"kind":"lag"}` {
+	if q := st.Retry["file"]; len(q) != 1 || q[0].Text != `{"kind":"lag"}` {
 		t.Fatalf("queue %+v", q)
 	}
 }
 
-// A self-alert matches a filter and is still delivered as written.
-func TestSelfAlertIsNotFiltered(t *testing.T) {
-	p := &person{stub{name: "p"}}
-	_, st := setup(t, 10, &p.stub)
-	chans[0] = p
+// A self-alert matches a filter and still reaches every channel as written.
+func TestSelfAlertReachesEveryChannel(t *testing.T) {
+	file, hook, feishu := &stub{name: "file"}, &stub{name: "webhook"}, &stub{name: "feishu"}
+	call := &phone{stub{name: "phone"}}
+	_, st := setup(t, 10, file, hook, feishu, &call.stub)
+	chans[3] = call
 	loadRulesJSON(t, `[{"when": "", "action": "filter"}]`, nil)
 	line := `{"ts": "2026-01-01T00:00:00Z", "src": "alert-dispatch", "kind": "dispatch_failing", "consecutive_failures": 10}`
 	deliver(st, line)
-	if want := []string{line}; !reflect.DeepEqual(p.got, want) {
-		t.Fatalf("got %q", p.got)
+	for _, c := range []*stub{file, hook, feishu, &call.stub} {
+		if want := []string{line}; !reflect.DeepEqual(c.got, want) {
+			t.Fatalf("%s got %q, want %q", c.name, c.got, want)
+		}
 	}
 }
 
-// peopleMessage is the one path from a marked line to what a people channel gets.
-func TestPeopleMessage(t *testing.T) {
+// ruleMessage is the one path from a marked line to what a channel gets.
+func TestRuleMessage(t *testing.T) {
 	loadRulesJSON(t, `[
 		{"when": "kind=\"heartbeat\"", "action": "filter"},
 		{"when": "", "action": "render", "template": "t.tmpl"}
 	]`, map[string]string{"t.tmpl": "[${kind}]"})
 
-	text, filtered, res := peopleMessage(`{"kind":"heartbeat"}`)
+	text, filtered, res := ruleMessage(`{"kind":"heartbeat"}`)
 	if !filtered || text != "" || res.Action != postproc.Filter || res.Rule != 0 {
 		t.Fatalf("filter: text %q filtered %v res %+v", text, filtered, res)
 	}
-	text, filtered, res = peopleMessage(`{"kind":"lag"}`)
+	text, filtered, res = ruleMessage(`{"kind":"lag"}`)
 	if filtered || text != "[lag]" || res.Action != postproc.Render {
 		t.Fatalf("render: text %q filtered %v res %+v", text, filtered, res)
 	}
 
 	self := `{"src":"alert-dispatch","kind":"dispatch_failing"}`
-	text, filtered, _ = peopleMessage(self)
+	text, filtered, _ = ruleMessage(self)
 	if filtered || text != self {
 		t.Fatalf("self-alert: text %q filtered %v", text, filtered)
 	}
 
 	cfg.maxMsgBytes = 20
-	text, filtered, _ = peopleMessage(`{"kind":"` + strings.Repeat("x", 30) + `"}`)
+	text, filtered, _ = ruleMessage(`{"kind":"` + strings.Repeat("x", 30) + `"}`)
 	if filtered || !strings.Contains(text, "[truncated") {
 		t.Fatalf("truncate: text %q filtered %v", text, filtered)
 	}
 }
 
-func TestPeopleGetRenderedOthersGetRaw(t *testing.T) {
-	p, raw := &person{stub{name: "p"}}, &stub{name: "raw"}
-	_, st := setup(t, 10, &p.stub, raw)
-	chans[0] = p
-	withRules(t, "[${src}] ${kind}")
+// Every text channel gets the rendered message; a phone channel gets the alert JSON.
+func TestEveryTextChannelGetsRendered(t *testing.T) {
+	file, hook, feishu := &stub{name: "file"}, &stub{name: "webhook"}, &stub{name: "feishu"}
+	call := &phone{stub{name: "phone"}}
+	_, st := setup(t, 10, file, hook, feishu, &call.stub)
+	chans[3] = call
+	loadRulesJSON(t, `[{"when":"kind=\"a\"","action":"render","template":"t.tmpl"}]`, map[string]string{"t.tmpl": "[${kind}]"})
 
-	deliver(st, `{"src":"a","kind":"b"}`)
-	if want := []string{"[a] b"}; !reflect.DeepEqual(p.got, want) {
-		t.Fatalf("person got %q", p.got)
+	line := `{"kind":"a"}`
+	deliver(st, line)
+	for _, c := range []*stub{file, hook, feishu} {
+		if want := []string{"[a]"}; !reflect.DeepEqual(c.got, want) {
+			t.Fatalf("%s got %q, want %q", c.name, c.got, want)
+		}
 	}
-	if want := []string{`{"src":"a","kind":"b"}`}; !reflect.DeepEqual(raw.got, want) {
-		t.Fatalf("raw channel got %q", raw.got)
+	if want := []string{line}; !reflect.DeepEqual(call.got, want) {
+		t.Fatalf("phone got %q, want %q", call.got, want)
 	}
 }
 
-func TestWithoutRulesPeopleGetRaw(t *testing.T) {
-	p := &person{stub{name: "p"}}
-	_, st := setup(t, 10, &p.stub)
-	chans[0] = p
-	deliver(st, `{"src":"a"}`)
-	if want := []string{`{"src":"a"}`}; !reflect.DeepEqual(p.got, want) {
-		t.Fatalf("got %q", p.got)
+func TestWithoutRulesEveryChannelGetsRaw(t *testing.T) {
+	file, hook, feishu := &stub{name: "file"}, &stub{name: "webhook"}, &stub{name: "feishu"}
+	call := &phone{stub{name: "phone"}}
+	_, st := setup(t, 10, file, hook, feishu, &call.stub)
+	chans[3] = call
+	rules = nil
+	line := `{"kind":"a"}`
+	deliver(st, line)
+	for _, c := range []*stub{file, hook, feishu, &call.stub} {
+		if want := []string{line}; !reflect.DeepEqual(c.got, want) {
+			t.Fatalf("%s got %q, want %q", c.name, c.got, want)
+		}
 	}
 }
 
 func TestUnparsableIsSentAsWritten(t *testing.T) {
-	p := &person{stub{name: "p"}}
-	_, st := setup(t, 10, &p.stub)
-	chans[0] = p
+	p := &stub{name: "file"}
+	_, st := setup(t, 10, p)
 	withRules(t, "${src}")
 	deliver(st, mark(`{"src":`))
 	if want := []string{`[unparsable] {"src":`}; !reflect.DeepEqual(p.got, want) {
@@ -324,11 +334,10 @@ func TestUnparsableIsSentAsWritten(t *testing.T) {
 	}
 }
 
-// The dispatcher's own failure alert must reach people even if the rules would mangle it.
+// The dispatcher's own failure alert is sent as written even if the rules would mangle it.
 func TestSelfAlertSkipsPostProcessing(t *testing.T) {
-	p := &person{stub{name: "p"}}
-	_, st := setup(t, 10, &p.stub)
-	chans[0] = p
+	p := &stub{name: "file"}
+	_, st := setup(t, 10, p)
 	withRules(t, "${src}")
 	line := `{"ts": "2026-01-01T00:00:00Z", "src": "alert-dispatch", "kind": "dispatch_failing", "consecutive_failures": 10}`
 	deliver(st, line)
@@ -339,9 +348,8 @@ func TestSelfAlertSkipsPostProcessing(t *testing.T) {
 
 // Truncation applies to the message actually sent, so a long rendering is cut, not the alert.
 func TestRenderedMessageIsTruncated(t *testing.T) {
-	p := &person{stub{name: "p"}}
-	_, st := setup(t, 10, &p.stub)
-	chans[0] = p
+	p := &stub{name: "file"}
+	_, st := setup(t, 10, p)
 	cfg.maxMsgBytes = 60
 	withRules(t, "${msg}${msg}${msg}")
 	deliver(st, `{"msg":"`+strings.Repeat("x", 30)+`"}`)
@@ -352,9 +360,8 @@ func TestRenderedMessageIsTruncated(t *testing.T) {
 
 // A queued message is retried as it was rendered, even if the rules changed since.
 func TestRetryResendsRenderedText(t *testing.T) {
-	p := &person{stub{name: "p", down: true}}
-	clock, st := setup(t, 10, &p.stub)
-	chans[0] = p
+	p := &stub{name: "file", down: true}
+	clock, st := setup(t, 10, p)
 	withRules(t, "old ${n}")
 	deliver(st, `{"n":1}`)
 	withRules(t, "new ${n}")

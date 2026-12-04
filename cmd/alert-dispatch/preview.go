@@ -13,7 +13,7 @@ import (
 // and opens no channel, state file or alerts file.
 //
 // arg is the alert line. When it is empty, one alert is read from in and a
-// single trailing newline is removed. The message is peopleMessage(mark(input)),
+// single trailing newline is removed. The message is ruleMessage(mark(input)),
 // the same path delivery uses. Config errors (rules, templates, ALERT_TZ) are
 // written to errw and return 1, with nothing written to out.
 func preview(arg string, in io.Reader, out, errw io.Writer) int {
@@ -39,7 +39,7 @@ func preview(arg string, in io.Reader, out, errw io.Writer) int {
 }
 
 // previewResult is what one alert previews as: the rule, what happens to it, and
-// the message a people channel would get. A filtered alert has no message.
+// the message a channel would get. A filtered alert has no message.
 type previewResult struct {
 	rule    int // 1-based; 0 means none
 	when    string

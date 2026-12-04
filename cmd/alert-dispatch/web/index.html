@@ -474,7 +474,7 @@ function renderPreview(t) {
       var e = chanEntries.filter(function (x) { return x.id === id; })[0];
       return entryLabel(e || { type: "", id: id });
     });
-    badges.appendChild(el("span", "badge", "发往 " + tnames.join("、") + "（及 file、电话）"));
+    badges.appendChild(el("span", "badge", "发往 " + tnames.join("、")));
   }
   var reason = $("reason");
   reason.hidden = !info.reason;
@@ -482,7 +482,7 @@ function renderPreview(t) {
   var out = $("out");
   if (msg === null) {
     out.className = "bubble none";
-    show(out, "这条告警不会发到给人看的渠道（file、webhook、exec、电话照常收到原文）");
+    show(out, "这条告警被过滤，不会发到任何渠道");
   } else {
     out.className = "bubble";
     show(out, msg);
@@ -584,10 +584,7 @@ function entryFrom(rule) {
 function targetRow(rule) {
   var row = el("div", "then targets");
   row.appendChild(el("span", "label", "发往"));
-  // file keeps the record of everything and a phone channel has its own match,
-  // so neither can be picked: they get every alert anyway.
-  var always = { file: true, aliyunvoice: true, tencentvms: true };
-  var known = chanEntries.filter(function (e) { return e.id > 0 && !always[e.type]; });
+  var known = chanEntries.filter(function (e) { return e.id > 0; });
   var ids = known.map(function (e) { return e.id; });
   (rule.to || []).forEach(function (id) { if (ids.indexOf(id) < 0) { known.push({ type: "", id: id }); } });
   if (!known.length) {
@@ -608,7 +605,7 @@ function targetRow(rule) {
     };
     row.appendChild(chip);
   });
-  if (rule.to.length) { row.appendChild(el("span", "label", "（file 和电话照常收到）")); }
+  if (rule.to.length) { row.appendChild(el("span", "label", "（只发往选中的渠道）")); }
   return row;
 }
 

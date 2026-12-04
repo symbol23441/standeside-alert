@@ -610,10 +610,11 @@ type sendResult struct {
 }
 
 // handlePreviewSend sends the alert line in the body to every channel the env
-// file enables, choosing each message as a run would: people channels get what
-// the rules on disk make of it (nothing when filtered), the others the alert as
-// written. Phone channels are skipped so a test never places a call; each has
-// its own test button. No alerts file, cursor or retry queue is touched.
+// file enables, choosing each message as a run would: a filtered alert goes to
+// none of them, a phone channel would get the alert JSON, and every other
+// channel gets what the rules on disk make of it. Phone channels are skipped so
+// a test never places a call; each has its own test button. No alerts file,
+// cursor or retry queue is touched.
 func handlePreviewSend(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -649,25 +650,20 @@ func handlePreviewSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	line := mark(strings.TrimRight(string(body), "\r\n"))
-	people, filtered, res := previewMessage(line, rs, cfg.maxMsgBytes)
-	raw := clipTo(line, cfg.maxMsgBytes)
+	text, filtered, res := previewMessage(line, rs, cfg.maxMsgBytes)
 	reply := struct {
 		Results []sendResult `json:"results"`
 	}{Results: []sendResult{}}
 	for _, c := range list {
 		out := sendResult{Channel: c.Name()}
-		text := raw
 		switch {
+		case filtered:
+			out.Skipped = "已过滤，不发送"
 		case channel.PlacesCalls(c):
 			out.Skipped = "电话渠道不在这里测试，请用渠道列表里的“发测试消息”"
 		case !receives(c, res.To):
 			out.Skipped = "命中的规则不发到这个渠道"
-		case channel.ForPeople(c) && filtered:
-			out.Skipped = "被规则过滤，不发到这个渠道"
 		default:
-			if channel.ForPeople(c) {
-				text = people
-			}
 			if err := c.Send(text); err != nil {
 				out.Error = err.Error()
 			} else {

@@ -87,12 +87,14 @@ func TestBareEntryHasNoID(t *testing.T) {
 	}
 }
 
-func TestRecordsAndCalls(t *testing.T) {
-	list, err := Get(Env{"ALERT_CHANNEL": "file:1,webhook:2", "ALERT_WEBHOOK_URL_2": "http://x.invalid"})
-	if err != nil {
-		t.Fatal(err)
+func TestPlacesCallsByInstance(t *testing.T) {
+	file := &File{base{name: "file:1", id: 1}}
+	hook := &Webhook{base{name: "webhook:2", id: 2}}
+	voice := &AliyunVoice{base{name: "aliyunvoice:3", id: 3}}
+	if PlacesCalls(file) || PlacesCalls(hook) || !PlacesCalls(voice) {
+		t.Fatal("PlacesCalls wrong")
 	}
-	if !Records(list[0]) || Records(list[1]) || PlacesCalls(list[1]) {
-		t.Fatal("Records/PlacesCalls wrong")
+	if ID(file) != 1 || ID(hook) != 2 || ID(voice) != 3 {
+		t.Fatal("instance ids lost")
 	}
 }

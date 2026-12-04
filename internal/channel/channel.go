@@ -51,31 +51,6 @@ type Channel interface {
 	Send(text string) error
 }
 
-// readByPeople is implemented (ReadByPeople) by channels whose messages people read. The dispatcher
-// post-processes (filters, renders) alerts for them; every other channel (file, webhook,
-// exec, phone calls) always gets the alert as written, because a program reads it, it
-// is the record, or it has its own selection.
-type readByPeople interface{ ReadByPeople() }
-
-// ForPeople reports whether c's messages are read by people and so get post-processed.
-func ForPeople(c Channel) bool {
-	_, ok := c.(readByPeople)
-	return ok
-}
-
-func (*Email) ReadByPeople()      {}
-func (*Feishu) ReadByPeople()     {}
-func (*Dingtalk) ReadByPeople()   {}
-func (*Wecom) ReadByPeople()      {}
-func (*Slack) ReadByPeople()      {}
-func (*Discord) ReadByPeople()    {}
-func (*Teams) ReadByPeople()      {}
-func (*GoogleChat) ReadByPeople() {}
-func (*Telegram) ReadByPeople()   {}
-func (*Ntfy) ReadByPeople()       {}
-func (*Gotify) ReadByPeople()     {}
-func (*Bark) ReadByPeople()       {}
-
 // Registry maps ALERT_CHANNEL values to constructors.
 var Registry = map[string]func(Env) Channel{
 	// local

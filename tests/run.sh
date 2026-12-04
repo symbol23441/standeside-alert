@@ -124,18 +124,18 @@ if ALERT_RULES="$RULES/rules.json" "$D" 2>/dev/null; then fail "bad ALERT_RULES 
 cmp -s "$T/.alert-dispatch.state" "$T/state.before" || fail "cursor moved despite config error"
 grep -q '"n":"held"' "$SENT" && fail "line sent despite config error"
 
-# 13. valid rules: the file channel still records the alert as written
+# 13. valid rules: the file channel records the rendered message
 printf '[${n}]' > "$RULES/templates/missing.tmpl"
 ALERT_RULES="$RULES/rules.json" "$D" 2>/dev/null || fail "run with valid rules"
-[ "$(tail -1 "$SENT")" = '{"n":"held"}' ] || fail "file channel got a post-processed line"
+[ "$(tail -1 "$SENT")" = '[held]' ] || fail "file channel did not record the rendered message"
 
-# 14. a filter rule keeps the alert out of people channels; the file channel still records it
+# 14. a filter rule keeps the alert out of every channel, the file channel included
 echo '[{"when": "kind=\"heartbeat\"", "action": "filter"}]' > "$RULES/rules.json"
 alert_emit '{"kind":"heartbeat","n":"quiet"}'
 ALERT_RULES="$RULES/rules.json" "$D" 2>/dev/null || fail "run with a filter rule"
-[ "$(tail -1 "$SENT")" = '{"kind":"heartbeat","n":"quiet"}' ] || fail "file channel missed a filtered alert"
+grep -q quiet "$SENT" && fail "file channel recorded a filtered alert"
 "$D" 2>/dev/null || fail "run after a filtered alert"
-[ "$(tail -1 "$SENT")" = '{"kind":"heartbeat","n":"quiet"}' ] || fail "filtered alert was sent again"
+grep -q quiet "$SENT" && fail "filtered alert was sent on the next run"
 
 # 15. a bad ALERT_TZ fails at startup, before the cursor moves, even with no rules
 alert_emit '{"n":"tz-held"}'
@@ -179,11 +179,12 @@ fi
 [ -s "$T/preview.err" ] || fail "preview config error was silent"
 cmp -s "$T/.alert-dispatch.state" "$T/state.before" || fail "preview moved the cursor on config error"
 
-# 18. channel instances: a rule with "to" sends only to those ids; file still
-#     records everything; an alert no rule picks goes to every channel; a rule
+# 18. channel instances: a rule with "to" sends only to those ids, the file
+#     channel included; an alert no rule picks goes to every channel; a rule
 #     naming an id ALERT_CHANNEL lacks is a config error that leaves the cursor
 I="$T/inst"; mkdir -p "$I"
 echo '[{"when": "kind=\"db\"", "action": "raw", "to": [3]}]' > "$RULES/rules.json"
+: > "$SENT"
 alert_emit '{"kind":"db","n":"i1"}'
 alert_emit '{"kind":"web","n":"i2"}'
 ALERT_RULES="$RULES/rules.json" ALERT_CHANNEL=file:1,exec:2,exec:3 ALERT_SENT_LOG_1="$SENT" \
@@ -192,7 +193,8 @@ ALERT_RULES="$RULES/rules.json" ALERT_CHANNEL=file:1,exec:2,exec:3 ALERT_SENT_LO
 grep -q '"n":"i1"' "$I/two" && fail "rule to [3] reached exec:2"
 grep -q '"n":"i1"' "$I/three" || fail "rule to [3] missed exec:3"
 grep -q '"n":"i2"' "$I/two" && grep -q '"n":"i2"' "$I/three" || fail "unmatched alert not sent to every instance"
-tail -2 "$SENT" | grep -q '"n":"i1"' || fail "file:1 did not record the routed alert"
+grep -q '"n":"i1"' "$SENT" && fail "file:1 recorded an alert routed elsewhere"
+grep -q '"n":"i2"' "$SENT" || fail "file:1 missed the unmatched alert"
 echo '[{"action": "raw", "to": [9]}]' > "$RULES/rules.json"
 alert_emit '{"n":"i3"}'
 cp "$T/.alert-dispatch.state" "$T/state.before"

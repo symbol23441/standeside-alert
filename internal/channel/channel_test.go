@@ -202,22 +202,13 @@ func TestClipBytesKeepsRunesWhole(t *testing.T) {
 	}
 }
 
-// Channels read by people get post-processed messages; the others always get the alert as written.
-func TestForPeople(t *testing.T) {
-	want := map[string]bool{
-		"email": true, "feishu": true, "dingtalk": true, "wecom": true, "slack": true,
-		"discord": true, "teams": true, "googlechat": true, "telegram": true,
-		"ntfy": true, "gotify": true, "bark": true,
-		"file": false, "webhook": false, "exec": false, "aliyunvoice": false, "tencentvms": false,
-	}
+// Only the phone-call channels take the alert JSON instead of the rendered message.
+func TestPlacesCalls(t *testing.T) {
+	want := map[string]bool{"aliyunvoice": true, "tencentvms": true}
 	for _, name := range Names() {
-		w, ok := want[name]
-		if !ok {
-			t.Errorf("%s: decide whether it is read by people and add it here", name)
-			continue
-		}
-		if got := ForPeople(Registry[name](Env{})); got != w {
-			t.Errorf("%s: ForPeople = %v, want %v", name, got, w)
+		got := PlacesCalls(Registry[name](Env{}))
+		if got != want[name] {
+			t.Errorf("%s: PlacesCalls = %v, want %v", name, got, want[name])
 		}
 	}
 }

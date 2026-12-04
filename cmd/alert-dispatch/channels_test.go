@@ -331,8 +331,8 @@ func TestChannelsNeedToken(t *testing.T) {
 }
 
 // POST /api/preview/send sends the alert in the body to every enabled channel the
-// way a real run would: people channels get what the rules make of it, the
-// others the alert as written. Nothing else is touched.
+// way a real run would: every channel gets what the rules make of it, and a
+// filtered alert goes to none of them. Nothing else is touched.
 func TestPreviewSend(t *testing.T) {
 	bodies := map[string]string{}
 	hook := func(name string) *httptest.Server {
@@ -382,20 +382,20 @@ func TestPreviewSend(t *testing.T) {
 	if !strings.Contains(bodies["slack"], "ALERT disk") {
 		t.Fatalf("slack got %q, want the rendered message", bodies["slack"])
 	}
-	if !strings.Contains(bodies["webhook"], `\"kind\":\"disk\"`) && !strings.Contains(bodies["webhook"], `"kind":"disk"`) {
-		t.Fatalf("webhook got %q, want the alert as written", bodies["webhook"])
+	if !strings.Contains(bodies["webhook"], "ALERT disk") {
+		t.Fatalf("webhook got %q, want the rendered message", bodies["webhook"])
 	}
 
 	delete(bodies, "slack")
+	delete(bodies, "webhook")
 	got = send(`{"kind":"hb"}`)
-	if got["slack"].Skipped == "" || got["slack"].OK {
-		t.Fatalf("filtered slack = %#v, want skipped", got["slack"])
-	}
-	if _, sent := bodies["slack"]; sent {
-		t.Fatal("a filtered alert reached slack")
-	}
-	if !got["webhook"].OK {
-		t.Fatalf("webhook = %#v", got["webhook"])
+	for _, name := range []string{"slack", "webhook"} {
+		if got[name].Skipped == "" || got[name].OK {
+			t.Fatalf("filtered %s = %#v, want skipped", name, got[name])
+		}
+		if _, sent := bodies[name]; sent {
+			t.Fatalf("a filtered alert reached %s", name)
+		}
 	}
 }
 
