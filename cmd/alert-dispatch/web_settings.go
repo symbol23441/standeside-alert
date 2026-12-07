@@ -74,9 +74,9 @@ func handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 		view.Items = append(view.Items, s)
 	}
 	view.Fixed = []fixedSetting{
-		{"配置目录", os.Getenv(configDirKey), "渠道、规则、模板、聚合规则都在这个目录里，迁移时拷走它"},
-		{"告警文件", cfg.alertsFile, "写入方和 systemd 单元也用这个路径，所以不在这里改"},
-		{"网页监听地址", webAddr, "在页面上改错会把自己关在外面，所以只能改配置文件"},
+		{"配置目录", os.Getenv(configDirKey), "全部配置都在这个目录，迁移时整个拷走"},
+		{"告警文件", cfg.alertsFile, "写入方也往这里写。要换位置，需同时改配置文件和每个写入方的 ALERTS_FILE"},
+		{"网页监听地址", webAddr, "在配置文件里改 ALERT_WEB_LISTEN"},
 	}
 	writeJSON(w, view)
 }
