@@ -1366,7 +1366,7 @@ var AGG_TYPES = {
       ["by", "分组字段", "host, origin", "list", "每个分组各自计数，多个用逗号隔开；留空表示全部算一组"],
       ["window", "时间窗口", "5m", "short", "任意这么长的时间内"],
       ["threshold", "条数阈值", "3", "int", "窗口内达到这么多条就报"],
-      ["every_alert", "超限后每条都报", "false", "bool", ""]
+      ["every_alert", "超限后每条都告警", "false", "bool", ""]
     ]
   },
   window_count: {
@@ -1484,7 +1484,7 @@ function renderAggs() {
         cb.checked = rule[f[0]] === true;
         cb.onchange = function () { if (cb.checked) { rule[f[0]] = true; } else { delete rule[f[0]]; } markAggDirty(); };
         wrap.appendChild(cb);
-        wrap.appendChild(document.createTextNode("每条新告警都报"));
+        wrap.appendChild(document.createTextNode("超限后每条都告警"));
         cbox.appendChild(wrap);
         return;
       }
