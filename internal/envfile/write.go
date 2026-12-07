@@ -17,7 +17,10 @@ import (
 // not assignments, and every other key stay where they are, bytes included.
 // A key that already occurs is rewritten on its last line, which is the one
 // systemd uses; its earlier lines are removed, so a later edit does not bring
-// the old value back. A new key is appended. An empty value removes the key.
+// the old value back. An empty value removes the key. A new key goes right
+// under the commented-out line that documents it ("#KEY=default", the way the
+// template lists every setting), so it lands in its own section and the default
+// stays visible; a key with no such line is appended.
 //
 // A value is written bare when it is safe to: no leading or trailing space,
 // and none of space, tab, '"', '\', '#', ';', '$'. Anything else, including a
@@ -47,6 +50,15 @@ func Update(w io.Writer, r io.Reader, changes map[string]string) error {
 		pos[key] = append(pos[key], i)
 	}
 
+	// The commented-out "#KEY=..." line of each key, where a new value belongs.
+	anchor := map[string]int{}
+	for i, line := range lines {
+		if key := commentedKey(strings.TrimRight(line, "\r")); key != "" {
+			anchor[key] = i
+		}
+	}
+	after := map[int][]string{}
+
 	drop := map[int]bool{}
 	// Append in key order, so two runs of the same change produce the same file.
 	keys := make([]string, 0, len(changes))
@@ -65,6 +77,10 @@ func Update(w io.Writer, r io.Reader, changes map[string]string) error {
 			continue
 		}
 		if len(at) == 0 {
+			if i, ok := anchor[key]; ok {
+				after[i] = append(after[i], formatLine(key, value))
+				continue
+			}
 			appended = append(appended, formatLine(key, value))
 			continue
 		}
@@ -81,9 +97,16 @@ func Update(w io.Writer, r io.Reader, changes map[string]string) error {
 			continue
 		}
 		b.WriteString(line)
-		// The last line of a file that had no trailing newline carries none.
-		if i < len(lines)-1 || strings.HasSuffix(text, "\n") {
+		// The last line of a file that had no trailing newline carries none,
+		// unless a new key follows it.
+		if i < len(lines)-1 || strings.HasSuffix(text, "\n") || len(after[i]) > 0 {
 			b.WriteString(nl)
+		}
+		for n, added := range after[i] {
+			b.WriteString(added)
+			if n < len(after[i])-1 || i < len(lines)-1 || strings.HasSuffix(text, "\n") {
+				b.WriteString(nl)
+			}
 		}
 	}
 	if len(appended) > 0 && b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {
@@ -95,6 +118,29 @@ func Update(w io.Writer, r io.Reader, changes map[string]string) error {
 	}
 	_, err = io.WriteString(w, b.String())
 	return err
+}
+
+// commentedKey is the key of a commented-out assignment such as "#KEY=value" or
+// "# KEY=value", or "" when line is not one. Prose comments do not qualify: the
+// name must be an environment variable name directly followed by '='.
+func commentedKey(line string) string {
+	rest, ok := strings.CutPrefix(strings.TrimLeft(line, " \t"), "#")
+	if !ok {
+		return ""
+	}
+	rest = strings.TrimLeft(rest, " \t")
+	eq := strings.IndexByte(rest, '=')
+	if eq <= 0 {
+		return ""
+	}
+	key := rest[:eq]
+	for i, c := range key {
+		letter := c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+		if !letter && (i == 0 || c < '0' || c > '9') {
+			return ""
+		}
+	}
+	return key
 }
 
 // UpdateFile applies changes to the EnvironmentFile at path. It writes a

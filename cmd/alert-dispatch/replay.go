@@ -88,6 +88,12 @@ func replay(in io.Reader, extra time.Duration, out, errw io.Writer) int {
 		fmt.Fprintf(errw, "alert-dispatch: %v\n", err)
 		return 1
 	}
+	return replayLoaded(in, extra, out, errw)
+}
+
+// replayLoaded is replay with the rules and aggregate rules already in the
+// package variables rules and aggs.
+func replayLoaded(in io.Reader, extra time.Duration, out, errw io.Writer) int {
 	// Replay never calls loadConfig, so the size limit would otherwise be 0 and
 	// every message would be clipped to nothing. Use the same default a run uses.
 	if cfg.maxMsgBytes == 0 {

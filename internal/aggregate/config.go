@@ -96,6 +96,12 @@ func Load(path string, loc *time.Location) (*Rules, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Parse(data, loc)
+}
+
+// Parse checks rules-file bytes and returns the rules, the way Load does for a
+// file. The configuration page uses it to try rules that are not saved yet.
+func Parse(data []byte, loc *time.Location) (*Rules, error) {
 	rs, err := check(data)
 	if err != nil {
 		return nil, err

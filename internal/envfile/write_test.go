@@ -209,3 +209,31 @@ func TestUpdateFile(t *testing.T) {
 		t.Fatalf("new file mode = %o, want 600", fi.Mode().Perm())
 	}
 }
+
+func TestUpdatePutsNewKeyUnderItsCommentedDefault(t *testing.T) {
+	in := "# ==== Sending ====\n# Lines per run.\n#ALERT_BATCH_MAX=500\n\n# ==== Retry ====\n#ALERT_RETRY_MAX=10\n"
+	var out bytes.Buffer
+	if err := Update(&out, strings.NewReader(in), map[string]string{"ALERT_BATCH_MAX": "200", "ALERT_NEW": "x"}); err != nil {
+		t.Fatal(err)
+	}
+	want := "# ==== Sending ====\n# Lines per run.\n#ALERT_BATCH_MAX=500\nALERT_BATCH_MAX=200\n\n# ==== Retry ====\n#ALERT_RETRY_MAX=10\nALERT_NEW=x\n"
+	if out.String() != want {
+		t.Fatalf("got\n%s\nwant\n%s", out.String(), want)
+	}
+	// Clearing it again leaves the file exactly as it was, plus the unrelated key.
+	var back bytes.Buffer
+	if err := Update(&back, strings.NewReader(out.String()), map[string]string{"ALERT_BATCH_MAX": "", "ALERT_NEW": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if back.String() != in {
+		t.Fatalf("round trip\n%s\nwant\n%s", back.String(), in)
+	}
+	// A prose comment that mentions a key is not an anchor.
+	var prose bytes.Buffer
+	if err := Update(&prose, strings.NewReader("# set A=1 to enable\n"), map[string]string{"A": "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if prose.String() != "# set A=1 to enable\nA=1\n" {
+		t.Fatalf("prose: %q", prose.String())
+	}
+}

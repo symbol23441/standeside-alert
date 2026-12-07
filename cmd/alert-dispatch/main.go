@@ -110,8 +110,9 @@ const (
 // names no absolute path. A variable that is already set wins, and a file that
 // is not there leaves its variable unset: no rules, no aggregation. keys says
 // which variables to fill, because --web must read the env file before the
-// rest is decided.
-func applyConfigDir(keys ...string) {
+// rest is decided. --web passes missingToo for the rules and aggregates: it
+// creates those files on the first save, so it needs their paths either way.
+func applyConfigDir(missingToo bool, keys ...string) {
 	dir := os.Getenv(configDirKey)
 	if dir == "" {
 		return
@@ -122,7 +123,7 @@ func applyConfigDir(keys ...string) {
 			continue
 		}
 		path := filepath.Join(dir, names[key])
-		if _, err := os.Stat(path); err == nil {
+		if _, err := os.Stat(path); err == nil || missingToo {
 			os.Setenv(key, path)
 		}
 	}
@@ -235,7 +236,7 @@ func main() {
 	channel.Version = version
 	// --web reads its env file first, so it fills these in further down.
 	if len(os.Args) < 2 || os.Args[1] != "--web" {
-		applyConfigDir(configRulesKey, configAggsKey)
+		applyConfigDir(false, configRulesKey, configAggsKey)
 	}
 	loadConfig()
 	if len(os.Args) > 1 && os.Args[1] == "--test" {
@@ -248,12 +249,12 @@ func main() {
 		os.Exit(replayMain(os.Args[2:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--web" {
-		applyConfigDir(configEnvKey)
+		applyConfigDir(false, configEnvKey)
 		if err := applyWebEnvFile(); err != nil {
 			logf("%v", err)
 			os.Exit(1)
 		}
-		applyConfigDir(configRulesKey, configAggsKey)
+		applyConfigDir(true, configRulesKey, configAggsKey)
 		// The file may have supplied the variables loadConfig already read.
 		loadConfig()
 		addr := ""

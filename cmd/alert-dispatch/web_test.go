@@ -539,7 +539,7 @@ func TestWebPage(t *testing.T) {
 		t.Fatalf("content type %q", ct)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"textarea", "/api/templates", "/api/preview", "/api/channels", "新增渠道", "编辑", "发测试消息", "showModal", "textContent", "X-Alert-Token", "localStorage", "prompt("} {
+	for _, want := range []string{"textarea", "/api/templates", "/api/preview", "/api/channels", "/api/settings", "/api/aggregates", "基础配置", "渠道与规则", "聚合告警", "新增渠道", "编辑", "发测试消息", "showModal", "textContent", "X-Alert-Token", "localStorage", "prompt("} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page has no %q", want)
 		}

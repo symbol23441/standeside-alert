@@ -115,6 +115,11 @@ func newWebHandler(token string) http.Handler {
 	mux.HandleFunc("PUT /api/channels", handleChannelsPut)
 	mux.HandleFunc("POST /api/channels/{name}/test", handleChannelTest)
 	mux.HandleFunc("POST /api/preview/send", handlePreviewSend)
+	mux.HandleFunc("GET /api/settings", handleSettingsGet)
+	mux.HandleFunc("PUT /api/settings", handleSettingsPut)
+	mux.HandleFunc("GET /api/aggregates", handleAggregatesGet)
+	mux.HandleFunc("PUT /api/aggregates", handleAggregatesPut)
+	mux.HandleFunc("POST /api/aggregates/test", handleAggregatesTest)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token == "" {
 			if !loopbackHost(r.Host) {
@@ -837,7 +842,11 @@ func writeJSON(w http.ResponseWriter, v any) {
 
 // serveWeb runs the configuration page until it is stopped. ALERT_RULES must be
 // set; a missing rules file is treated as no rules and is not created.
+// webAddr is the address this --web process listens on, for the page to show.
+var webAddr string
+
 func serveWeb(addr string) int {
+	webAddr = addr
 	if cfg.rulesFile == "" {
 		logf("ALERT_RULES is not set")
 		return 1

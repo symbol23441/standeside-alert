@@ -27,12 +27,12 @@
   code, textarea.code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
   header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header .in { max-width: 1280px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  header .in { max-width: 1480px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
   header h1 { font-size: 16px; margin: 0; font-weight: 600; }
   header .sub { color: var(--muted); font-size: 12px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
 
-  main { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  main { padding: 20px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
   .stack { display: grid; gap: 20px; }
 
@@ -171,6 +171,64 @@
   .test-result.ok { color: var(--ok); }
   .test-result.err { color: var(--danger); }
 
+
+  /* shell: sidebar + pages */
+  .shell { max-width: 1480px; margin: 0 auto; display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: start; }
+  nav#nav { position: sticky; top: 49px; padding: 20px 0 20px 20px; display: grid; gap: 4px; }
+  nav#nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--text); text-decoration: none; cursor: pointer; }
+  nav#nav a small { display: block; font-size: 11.5px; color: var(--muted); }
+  nav#nav a:hover { background: var(--panel); }
+  nav#nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav#nav a.on small { color: var(--accent); font-weight: 400; }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: 1fr; }
+    nav#nav { position: static; display: flex; padding: 12px 20px 0; }
+    nav#nav a small { display: none; }
+  }
+  .page { display: none; }
+  .page.on { display: block; }
+  .col { max-width: 900px; padding: 20px; display: grid; gap: 20px; }
+  .note { color: var(--muted); padding: 24px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 9px; }
+
+  /* basic settings */
+  .set { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 6px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .set:last-child { border-bottom: 0; }
+  @media (max-width: 620px) { .set { grid-template-columns: 1fr; } }
+  .set .name { font-weight: 600; }
+  .set .name code { font-weight: 400; font-size: 11.5px; color: var(--muted); margin-left: 8px; }
+  .set .desc { font-size: 12px; color: var(--muted); }
+  .set .in { display: flex; align-items: center; gap: 6px; }
+  .set .in input, .set .in select { flex: 1; min-width: 0; }
+  .set .in .unit { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .set.changed .name::after { content: " ●"; color: var(--warn); }
+  details.adv > summary { cursor: pointer; padding: 14px 16px; font-weight: 600; list-style: none; }
+  details.adv > summary::before { content: "▸ "; color: var(--muted); }
+  details.adv[open] > summary::before { content: "▾ "; }
+  details.adv > summary .hint { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+  details.adv .bd { padding: 0 16px 8px; }
+  .fixed { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
+  .fixed code { word-break: break-all; }
+  .fixed .desc { grid-column: 2; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+
+  /* aggregates */
+  #aggs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .agg { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 9px; padding: 12px; }
+  .agg.pair { border-left-color: var(--ok); }
+  .agg.window_count { border-left-color: var(--warn); }
+  .agg .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .agg .top input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; width: 220px; }
+  .agg .top .sp { flex: 1; }
+  .agg .what { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .agg .f { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 10px; align-items: center; margin-bottom: 6px; }
+  @media (max-width: 620px) { .agg .f { grid-template-columns: 1fr; } }
+  .agg .f label { font-size: 13px; }
+  .agg .f .desc { grid-column: 2; font-size: 12px; color: var(--muted); margin-top: -2px; }
+  .agg .f input[type=text] { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .agg .f input.short { width: 120px; }
+  #agg-alerts { min-height: 120px; }
+  #agg-out { margin-top: 12px; display: none; }
+  #agg-out.on { display: block; }
+
   /* toast */
   #toast { position: fixed; right: 20px; bottom: 20px; max-width: min(520px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 9px; font-size: 13px; white-space: pre-wrap; box-shadow: 0 6px 24px rgba(0,0,0,.18); opacity: 0; transform: translateY(8px); transition: .18s; pointer-events: none; z-index: 10; }
   #toast.on { opacity: 1; transform: none; pointer-events: auto; }
@@ -182,9 +240,39 @@
 <header><div class="in">
   <span class="dot"></span>
   <h1>告警配置</h1>
-  <span class="sub">规则按顺序判断，第一条命中的生效；都不命中则原样发往所有渠道</span>
+  <span class="sub" id="sub"></span>
 </div></header>
 
+<div class="shell">
+<nav id="nav">
+  <a data-page="basic">基础配置<small>时区、重试、轮转</small></a>
+  <a data-page="notify">渠道与规则<small>发到哪里、发什么</small></a>
+  <a data-page="aggregate">聚合告警<small>超限、计数、配对</small></a>
+</nav>
+<div>
+
+<div class="page" id="page-basic"><div class="col">
+  <div class="note" id="set-none" hidden>没有找到配置文件：用 ALERT_CONFIG_DIR 指向配置目录后再启动网页（见 README）。</div>
+  <section class="card" id="set-common" hidden>
+    <div class="hd"><h2>常用</h2><span class="hint">留空就用默认值；保存后下一轮发送生效</span><span class="sp"></span><span class="dirty" id="set-dirty">● 未保存</span></div>
+    <div class="bd" id="set-common-bd"></div>
+  </section>
+  <section class="card" id="set-adv" hidden>
+    <details class="adv"><summary>重试<span class="hint">渠道发送失败后怎么重试</span></summary><div class="bd" id="set-retry-bd"></div></details>
+    <details class="adv" style="border-top:1px solid var(--line)"><summary>告警文件轮转<span class="hint">文件多大换新的、旧的留多久</span></summary><div class="bd" id="set-rotate-bd"></div></details>
+  </section>
+  <div class="foot" id="set-foot" hidden style="margin-top:0">
+    <span class="sp"></span>
+    <button id="set-reload" type="button">撤销修改</button>
+    <button id="set-save" type="button" class="primary">保存基础配置</button>
+  </div>
+  <section class="card" id="set-fixed" hidden>
+    <div class="hd"><h2>只读</h2><span class="hint">这几项不在页面上改</span></div>
+    <div class="bd"><div class="fixed" id="set-fixed-bd"></div></div>
+  </section>
+</div></div>
+
+<div class="page" id="page-notify">
 <main>
   <section class="card" id="channels" style="grid-column: 1 / -1">
     <div class="hd"><h2>渠道</h2><span class="hint">告警发到这些地方；保存后下一轮发送生效</span><span class="sp"></span><button id="add-channel" type="button" class="primary">＋ 新增渠道</button></div>
@@ -259,6 +347,38 @@
     </section>
   </div>
 </main>
+</div>
+
+<div class="page" id="page-aggregate"><div class="col">
+  <div class="note" id="agg-none" hidden>没有找到聚合规则文件的位置：用 ALERT_CONFIG_DIR 指向配置目录后再启动网页（见 README）。</div>
+  <section class="card" id="agg-card" hidden>
+    <div class="hd"><h2>聚合规则</h2><span class="hint">在"渠道与规则"之前执行；按顺序，一条的产出只交给后面的规则</span><span class="sp"></span><span class="dirty" id="agg-dirty">● 未保存</span></div>
+    <div class="bd">
+      <ul id="aggs"></ul>
+      <div class="foot">
+        <button id="agg-add" type="button">＋ 新建聚合规则</button>
+        <span class="sp"></span>
+        <button id="agg-reload" type="button">撤销修改</button>
+        <button id="agg-save" type="button" class="primary">保存聚合规则</button>
+      </div>
+      <div class="tail">条件的写法和规则一样：<code>kind="ws_closed"</code>，多个条件用逗号隔开表示同时满足，<code>a.b</code> 取嵌套字段。时长写成 <code>5s</code>、<code>5m</code>、<code>1h</code>、<code>24h</code>。产出的告警 <code>kind</code> 固定为 <code>agg_&lt;类型&gt;_alert</code>，原告警在 <code>original</code> 里；后面的规则用 <code>pair.rule="规则名"</code> 这样的条件接着处理。</div>
+    </div>
+  </section>
+  <section class="card" id="agg-test-card" hidden>
+    <div class="hd"><h2>测试</h2><span class="hint">按上面编辑中的规则计算，不用先保存；不发送，也不影响线上状态</span></div>
+    <div class="bd">
+      <textarea id="agg-alerts" class="code" spellcheck="false" placeholder='贴一段告警，每行一条 JSON，例如&#10;{"ts":"2026-12-04T05:38:46Z","kind":"rest_request_failed","host":"dc02"}&#10;{"ts":"2026-12-04T05:39:46Z","kind":"rest_request_failed","host":"dc02"}'></textarea>
+      <div class="pv-actions">
+        <button id="agg-test" type="button" class="primary">测试</button>
+        <span class="hint">按每分钟一轮模拟：哪些被吸收、产出什么、最终发出的消息</span>
+      </div>
+      <pre class="bubble" id="agg-out"></pre>
+    </div>
+  </section>
+</div></div>
+
+</div>
+</div>
 
 <div id="toast"></div>
 
@@ -756,7 +876,7 @@ $("add").onclick = function () { rules.push(blankRule()); renderRules(); };
 $("save-rules").onclick = saveRules;
 $("reload-rules").onclick = loadRules;
 window.onbeforeunload = function () {
-  if ($("dirty").className.indexOf("on") >= 0 || $("tdirty").className.indexOf("on") >= 0) { return "有未保存的修改"; }
+  if (document.querySelector(".dirty.on")) { return "有未保存的修改"; }
 };
 loadTemplates().then(loadRules);
 
@@ -1105,6 +1225,325 @@ $("cd-close").onclick = closeDialog;
 $("cd-back").onclick = function () { draft = { entry: null, isNew: true, values: {}, step: "pick" }; renderDialog(); };
 $("chan-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); closeDialog(); });
 loadChannels();
+
+// ---------------------------------------------------------------- pages
+
+var PAGES = {
+  basic: "发送方运行用的参数；留空的都用默认值",
+  notify: "规则按顺序判断，第一条命中的生效；都不命中则原样发往所有渠道",
+  aggregate: "把多条告警合成一条：短时间超限、定期计数、开始与结束配对"
+};
+function showPage(name) {
+  if (!PAGES[name]) { name = "notify"; }
+  Object.keys(PAGES).forEach(function (p) {
+    $("page-" + p).className = "page" + (p === name ? " on" : "");
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) {
+    a.className = a.getAttribute("data-page") === name ? "on" : "";
+  });
+  show($("sub"), PAGES[name]);
+}
+Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) {
+  a.onclick = function () { location.hash = a.getAttribute("data-page"); };
+});
+window.addEventListener("hashchange", function () { showPage(location.hash.slice(1)); });
+showPage(location.hash.slice(1));
+
+// ---------------------------------------------------------------- basic settings
+
+var setItems = [];     // GET /api/settings items as last loaded
+var setInputs = {};    // key -> input or select
+
+function loadSettings() {
+  return api("/api/settings").then(function (r) {
+    if (r.status === 404) { $("set-none").hidden = false; return null; }
+    if (!r.ok) { return failed(r).then(function () { return null; }); }
+    return r.json();
+  }).then(function (view) {
+    if (!view) { return; }
+    setItems = view.items;
+    ["set-common", "set-adv", "set-foot", "set-fixed"].forEach(function (id) { $(id).hidden = false; });
+    renderSettings(view);
+  });
+}
+
+function renderSettings(view) {
+  var boxes = { common: $("set-common-bd"), retry: $("set-retry-bd"), rotate: $("set-rotate-bd") };
+  Object.keys(boxes).forEach(function (k) { boxes[k].textContent = ""; });
+  setInputs = {};
+  setItems.forEach(function (s) {
+    var row = el("div", "set");
+    var meta = el("div");
+    var name = el("div", "name", s.label);
+    name.appendChild(el("code", null, s.key));
+    meta.appendChild(name);
+    if (s.hint) { meta.appendChild(el("div", "desc", s.hint)); }
+    row.appendChild(meta);
+    var box = el("div", "in");
+    var input;
+    if (s.kind === "bool") {
+      input = el("select");
+      [["", "默认（" + (s.default === "1" ? "开" : "关") + "）"], ["1", "开"], ["0", "关"]].forEach(function (o) {
+        var opt = el("option", null, o[1]);
+        opt.value = o[0];
+        input.appendChild(opt);
+      });
+    } else {
+      input = el("input");
+      input.placeholder = s.default === "" ? (s.kind === "tz" ? "例如 Asia/Shanghai" : "") : "默认 " + s.default;
+      if (s.kind === "int") { input.inputMode = "numeric"; }
+    }
+    input.value = s.value;
+    input.oninput = input.onchange = markSettingsDirty;
+    setInputs[s.key] = input;
+    box.appendChild(input);
+    if (s.unit) { box.appendChild(el("span", "unit", s.unit)); }
+    row.appendChild(box);
+    boxes[s.group].appendChild(row);
+  });
+  var fixed = $("set-fixed-bd");
+  fixed.textContent = "";
+  view.fixed.forEach(function (f) {
+    fixed.appendChild(el("div", null, f.label));
+    fixed.appendChild(el("code", null, f.value || "（未设置）"));
+    fixed.appendChild(el("div", "desc", f.hint));
+  });
+  markSettingsDirty();
+}
+
+function changedSettings() {
+  var out = {};
+  setItems.forEach(function (s) {
+    var v = setInputs[s.key].value.trim();
+    if (v !== s.value) { out[s.key] = v; }
+  });
+  return out;
+}
+function markSettingsDirty() {
+  var changed = changedSettings();
+  setItems.forEach(function (s) {
+    setInputs[s.key].closest(".set").className = "set" + (s.key in changed ? " changed" : "");
+  });
+  $("set-dirty").className = "dirty" + (Object.keys(changed).length ? " on" : "");
+}
+function saveSettings() {
+  var changed = changedSettings();
+  if (Object.keys(changed).length === 0) { toast("没有改动"); return; }
+  api("/api/settings", { method: "PUT", body: JSON.stringify({ values: changed }) }).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    toast("基础配置已保存，下一轮发送生效");
+    return loadSettings();
+  });
+}
+$("set-save").onclick = saveSettings;
+$("set-reload").onclick = loadSettings;
+loadSettings();
+
+// ---------------------------------------------------------------- aggregates
+
+// Each field: [key, label, placeholder (the default), kind, description].
+// kind: text | short | list | int | bool
+var AGG_TYPES = {
+  window_burst: {
+    zh: "窗口内超限",
+    what: "同类告警在一个时间窗口内达到一定条数才报一条，例如 5 分钟内失败 3 次。",
+    fields: [
+      ["when", "计入哪些告警", 'kind="rest_request_failed"', "text", "留空表示所有告警"],
+      ["by", "分组字段", "host, origin", "list", "每个分组各自计数；留空表示全部算一组"],
+      ["window", "时间窗口", "5m", "short", ""],
+      ["threshold", "达到多少条", "3", "int", ""],
+      ["repeat", "持续超限时每个窗口再提醒一次", "true", "bool", ""]
+    ]
+  },
+  window_count: {
+    zh: "定期计数",
+    what: "每隔一段时间报一条“这段时间发生了多少次”；一次都没发生就不报。时段按整点对齐。",
+    fields: [
+      ["when", "计入哪些告警", 'kind="rest_request_failed"', "text", "留空表示所有告警"],
+      ["by", "分组字段", "host", "list", "每个分组各发一条；留空表示全部算一组"],
+      ["every", "每隔多久报一次", "1h", "short", "最短 1m；24h 是每天零点"],
+      ["threshold", "至少多少条才报", "1", "int", ""]
+    ]
+  },
+  pair: {
+    zh: "配对",
+    what: "一条“开始”在时限内没等到同一个键的“结束”才报，例如断连后 5 秒没有重连。",
+    fields: [
+      ["open", "“开始”告警", 'kind="ws_closed"', "text", "必填"],
+      ["close", "“结束”告警", 'kind="ws_reconnected"', "text", "必填"],
+      ["key", "配对键取自字段", "conn", "short", "用来区分是哪一个断了；留空表示整条规则只跟踪一件事"],
+      ["key_regex", "从键里截取", "^(.*)#\\d+$", "text", "正则，取第一个括号里的部分；留空表示用整个字段值"],
+      ["within", "等“结束”等多久", "1m", "short", ""],
+      ["repeat", "之后每隔多久再提醒", "10m", "short", "填 0 表示只报一次"],
+      ["max_wait", "最多再跟踪多久", "24h", "short", "之后放弃这条记录"]
+    ]
+  }
+};
+var AGG_COMMON = ["type", "name", "original", "emit_fields"];
+var aggList = [];
+var savedAggs = "[]";
+
+function aggJSON() { return JSON.stringify(aggList); }
+function markAggDirty() { $("agg-dirty").className = "dirty" + (aggJSON() !== savedAggs ? " on" : ""); }
+
+function loadAggs() {
+  return api("/api/aggregates").then(function (r) {
+    if (r.status === 404) { $("agg-none").hidden = false; return null; }
+    if (!r.ok) { return failed(r).then(function () { return null; }); }
+    return r.json();
+  }).then(function (list) {
+    if (!list) { return; }
+    aggList = list;
+    savedAggs = aggJSON();
+    $("agg-card").hidden = false;
+    $("agg-test-card").hidden = false;
+    renderAggs();
+  });
+}
+
+// setAgg stores one field the way the file wants it; an empty input removes the key.
+function setAgg(rule, key, kind, raw) {
+  raw = raw.trim();
+  if (raw === "") { delete rule[key]; return; }
+  if (kind === "list") {
+    rule[key] = raw.split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+    if (rule[key].length === 0) { delete rule[key]; }
+  } else if (kind === "int") {
+    rule[key] = /^\d+$/.test(raw) ? Number(raw) : raw;
+  } else {
+    rule[key] = raw;
+  }
+}
+
+function renderAggs() {
+  var box = $("aggs");
+  box.textContent = "";
+  if (aggList.length === 0) { box.appendChild(el("li", "empty", "还没有聚合规则：告警不经聚合，直接进入“渠道与规则”")); }
+  aggList.forEach(function (rule, i) {
+    var t = AGG_TYPES[rule.type] || AGG_TYPES.window_burst;
+    var li = el("li", "agg " + rule.type);
+    var top = el("div", "top");
+    top.appendChild(el("span", "num", String(i + 1)));
+    var sel = el("select");
+    Object.keys(AGG_TYPES).forEach(function (k) {
+      var o = el("option", null, AGG_TYPES[k].zh);
+      o.value = k;
+      sel.appendChild(o);
+    });
+    sel.value = rule.type;
+    sel.onchange = function () {
+      var keep = AGG_COMMON.concat(AGG_TYPES[sel.value].fields.map(function (f) { return f[0]; }));
+      var old = AGG_TYPES[rule.type] ? AGG_TYPES[rule.type].fields : [];
+      // repeat is a switch in one type and a duration in another: it does not carry over.
+      old.forEach(function (f) { if (keep.indexOf(f[0]) < 0 || f[0] === "repeat") { delete rule[f[0]]; } });
+      rule.type = sel.value;
+      renderAggs(); markAggDirty();
+    };
+    top.appendChild(sel);
+    var name = el("input");
+    name.placeholder = "规则名（字母、数字、_、-）";
+    name.value = rule.name || "";
+    name.oninput = function () { rule.name = name.value.trim(); markAggDirty(); };
+    top.appendChild(name);
+    top.appendChild(el("span", "sp"));
+    top.appendChild(btn("↑", "icon", function () { aggSwap(i, i - 1); }, "上移"));
+    top.appendChild(btn("↓", "icon", function () { aggSwap(i, i + 1); }, "下移"));
+    top.appendChild(btn("删除", "danger", function () { aggList.splice(i, 1); renderAggs(); markAggDirty(); }));
+    li.appendChild(top);
+    li.appendChild(el("div", "what", t.what));
+
+    t.fields.forEach(function (f) {
+      var row = el("div", "f");
+      row.appendChild(el("label", null, f[1]));
+      if (f[3] === "bool") {
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = rule[f[0]] !== false;
+        cb.onchange = function () { if (cb.checked) { delete rule[f[0]]; } else { rule[f[0]] = false; } markAggDirty(); };
+        var wrap = el("div");
+        wrap.appendChild(cb);
+        row.appendChild(wrap);
+      } else {
+        var input = el("input", f[3] === "text" || f[3] === "list" ? null : "short");
+        input.type = "text";
+        input.placeholder = (f[3] === "text" || f[3] === "list" ? "例如 " : "默认 ") + f[2];
+        var cur = rule[f[0]];
+        input.value = cur == null ? "" : (Array.isArray(cur) ? cur.join(", ") : String(cur));
+        input.oninput = function () { setAgg(rule, f[0], f[3], input.value); markAggDirty(); };
+        row.appendChild(input);
+      }
+      if (f[4]) { row.appendChild(el("div", "desc", f[4])); }
+      li.appendChild(row);
+    });
+
+    var orig = el("div", "f");
+    orig.appendChild(el("label", null, "原告警"));
+    var seg = el("div", "seg");
+    [["keep", "照常发送"], ["drop", "不再发送（只发聚合结果）"]].forEach(function (o) {
+      var on = (rule.original || "keep") === o[0];
+      seg.appendChild(btn(o[1], on ? "on" : "", function () {
+        if (o[0] === "keep") { delete rule.original; } else { rule.original = "drop"; }
+        renderAggs(); markAggDirty();
+      }));
+    });
+    var segWrap = el("div");
+    segWrap.appendChild(seg);
+    orig.appendChild(segWrap);
+    li.appendChild(orig);
+
+    var emit = el("div", "f");
+    emit.appendChild(el("label", null, "附加字段"));
+    var ef = el("input");
+    ef.type = "text";
+    ef.placeholder = '例如 {"level":"critical","phone_call":true}';
+    ef.value = rule.emit_fields ? JSON.stringify(rule.emit_fields) : "";
+    ef.onchange = function () {
+      var raw = ef.value.trim();
+      if (raw === "") { delete rule.emit_fields; markAggDirty(); return; }
+      try { rule.emit_fields = JSON.parse(raw); markAggDirty(); }
+      catch (e) { toast("附加字段要写成一个 JSON 对象：" + e.message, true); }
+    };
+    emit.appendChild(ef);
+    emit.appendChild(el("div", "desc", "加到产出的告警上，给后面的规则和电话渠道匹配用；留空表示不加"));
+    li.appendChild(emit);
+    box.appendChild(li);
+  });
+}
+
+function aggSwap(a, b) {
+  if (b < 0 || b >= aggList.length) { return; }
+  var t = aggList[a]; aggList[a] = aggList[b]; aggList[b] = t;
+  renderAggs(); markAggDirty();
+}
+
+function saveAggs() {
+  api("/api/aggregates", { method: "PUT", body: aggJSON() }).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    savedAggs = aggJSON();
+    markAggDirty();
+    toast("聚合规则已保存，下一轮发送生效");
+  });
+}
+
+function testAggs() {
+  var out = $("agg-out");
+  api("/api/aggregates/test", { method: "POST", body: JSON.stringify({ rules: aggList, alerts: $("agg-alerts").value }) }).then(function (r) {
+    return r.text().then(function (t) {
+      out.className = "bubble on";
+      show(out, r.ok ? t : r.status + "  " + t.trim());
+    });
+  });
+}
+
+$("agg-add").onclick = function () {
+  aggList.push({ type: "window_burst", name: "" });
+  renderAggs(); markAggDirty();
+};
+$("agg-save").onclick = saveAggs;
+$("agg-reload").onclick = loadAggs;
+$("agg-test").onclick = testAggs;
+loadAggs();
+
 </script>
 </body>
 </html>
