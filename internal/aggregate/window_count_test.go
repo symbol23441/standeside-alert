@@ -174,7 +174,7 @@ func TestWindowCountCaps(t *testing.T) {
 
 func TestWindowCountConfig(t *testing.T) {
 	for _, bad := range []string{
-		`"every":"30s"`, `"every":"x"`, `"threshold":0`, `"window":"5m"`, `"repeat":true`,
+		`"every":"30s"`, `"every":"x"`, `"threshold":0`, `"window":"5m"`, `"every_alert":true`,
 	} {
 		if _, err := check([]byte(`[{"type":"window_count","name":"a",` + bad + `}]`)); err == nil {
 			t.Fatalf("%s accepted", bad)

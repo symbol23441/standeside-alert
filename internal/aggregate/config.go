@@ -33,13 +33,13 @@ type rule struct {
 	def        string  // the rule's canonical JSON, so a changed definition is noticed
 
 	// window_burst
-	when      match.Set
-	whenStr   string
-	by        []string
-	window    time.Duration
-	windowStr string
-	threshold int
-	repeat    bool
+	when       match.Set
+	whenStr    string
+	by         []string
+	window     time.Duration
+	windowStr  string
+	threshold  int
+	everyAlert bool // once over the threshold, every further alert produces a derived alert
 
 	// window_count (it shares when, by and threshold with window_burst)
 	every    time.Duration
@@ -77,7 +77,7 @@ var commonKeys = map[string]bool{
 }
 
 var burstKeys = map[string]bool{
-	"when": true, "by": true, "window": true, "threshold": true, "repeat": true,
+	"when": true, "by": true, "window": true, "threshold": true, "every_alert": true,
 }
 
 var tallyKeys = map[string]bool{
@@ -289,10 +289,9 @@ func compileBurst(r *rule, obj map[string]json.RawMessage) error {
 	if r.threshold < 1 {
 		return fmt.Errorf("threshold must be at least 1")
 	}
-	r.repeat = true
-	if raw, ok := obj["repeat"]; ok {
-		if err := json.Unmarshal(raw, &r.repeat); err != nil {
-			return fmt.Errorf("repeat: %v", err)
+	if raw, ok := obj["every_alert"]; ok {
+		if err := json.Unmarshal(raw, &r.everyAlert); err != nil {
+			return fmt.Errorf("every_alert: %v", err)
 		}
 	}
 	return nil
@@ -518,7 +517,7 @@ type burstDef struct {
 	By         []string        `json:"by,omitempty"`
 	Window     string          `json:"window"`
 	Threshold  int             `json:"threshold"`
-	Repeat     bool            `json:"repeat"`
+	EveryAlert bool            `json:"every_alert"`
 }
 
 type tallyDef struct {
@@ -561,7 +560,7 @@ func canonical(r rule, original string) (string, error) {
 	case "window_burst":
 		v = burstDef{
 			Type: r.typ, Name: r.name, Original: original, EmitFields: fields,
-			When: r.whenStr, By: r.by, Window: r.windowStr, Threshold: r.threshold, Repeat: r.repeat,
+			When: r.whenStr, By: r.by, Window: r.windowStr, Threshold: r.threshold, EveryAlert: r.everyAlert,
 		}
 	case "pair":
 		d := pairDef{

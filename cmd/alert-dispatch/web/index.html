@@ -1366,7 +1366,7 @@ var AGG_TYPES = {
       ["by", "分组字段", "host, origin", "list", "每个分组各自计数，多个用逗号隔开；留空表示全部算一组"],
       ["window", "时间窗口", "5m", "short", "任意这么长的时间内"],
       ["threshold", "条数阈值", "3", "int", "窗口内达到这么多条就报"],
-      ["repeat", "持续超限时每个窗口再提醒一次", "true", "bool", ""]
+      ["every_alert", "超限后每条都报", "false", "bool", ""]
     ]
   },
   window_count: {
@@ -1477,14 +1477,14 @@ function renderAggs() {
     }
     t.fields.forEach(function (f) {
       if (f[3] === "bool") {
-        var cbox = field("w2", "持续提醒", "勾选：报出后静默一个窗口，之后仍超限就再报一条（带最新条数），直到条数回落。不勾选：每轮故障只在刚超限时报一次；条数回落后再次超限才会再报");
+        var cbox = field("w2", "超限期间", "勾选：超限后每来一条告警就报一条。不勾选：报出后静默一个窗口，之后仍超限再报");
         var wrap = el("label", "check");
         var cb = el("input");
         cb.type = "checkbox";
-        cb.checked = rule[f[0]] !== false;
-        cb.onchange = function () { if (cb.checked) { delete rule[f[0]]; } else { rule[f[0]] = false; } markAggDirty(); };
+        cb.checked = rule[f[0]] === true;
+        cb.onchange = function () { if (cb.checked) { rule[f[0]] = true; } else { delete rule[f[0]]; } markAggDirty(); };
         wrap.appendChild(cb);
-        wrap.appendChild(document.createTextNode("故障持续时，每个窗口再报一次"));
+        wrap.appendChild(document.createTextNode("每条新告警都报"));
         cbox.appendChild(wrap);
         return;
       }

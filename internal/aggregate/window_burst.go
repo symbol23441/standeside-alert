@@ -57,8 +57,11 @@ func (r *rule) offerBurst(raw json.RawMessage, a alert, wm int64) (json.RawMessa
 	g.Last = json.RawMessage(a.line)
 	g.Seen = wm
 
+	// Over the threshold: the alert that gets there produces a derived alert. With
+	// every_alert so does each one after it, for as long as the window stays over;
+	// without, the group is silent for a window and tickBurst reminds.
 	var derived []string
-	if len(g.Times) >= r.threshold && !g.Firing {
+	if len(g.Times) >= r.threshold && (!g.Firing || r.everyAlert) {
 		derived = append(derived, r.burstAlert(g, a.at))
 		g.Firing = true
 		g.LastEmit = a.at
@@ -67,7 +70,7 @@ func (r *rule) offerBurst(raw json.RawMessage, a alert, wm int64) (json.RawMessa
 }
 
 // tickBurst expires old times and, once a window has passed since the last
-// emit, repeats or leaves the firing state. Groups are visited in key order.
+// emit, reminds or leaves the firing state. Groups are visited in key order.
 func (r *rule) tickBurst(raw json.RawMessage, wm int64) (json.RawMessage, []string, []string) {
 	cs := decodeBurst(raw, r)
 	if len(cs.Groups) == 0 {
@@ -86,7 +89,8 @@ func (r *rule) tickBurst(raw json.RawMessage, wm int64) (json.RawMessage, []stri
 		if g.Firing && wm-g.LastEmit >= r.window.Milliseconds() {
 			if len(g.Times) >= r.threshold {
 				g.LastEmit = wm
-				if r.repeat {
+				// With every_alert the alerts themselves are the reminders.
+				if !r.everyAlert {
 					derived = append(derived, r.burstAlert(g, wm))
 				}
 			} else {

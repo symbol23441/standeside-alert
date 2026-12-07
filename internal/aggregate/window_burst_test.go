@@ -239,42 +239,46 @@ func TestCountGoesQuietBelowThreshold(t *testing.T) {
 	}
 }
 
-func TestCountRepeatFalse(t *testing.T) {
-	rs := burstRules(t, `"repeat":false`)
+func TestBurstEveryAlert(t *testing.T) {
+	rs := burstRules(t, `"every_alert":true`)
 	st := &State{}
-	for _, ts := range []string{"05:00:00", "05:01:00", "05:02:00"} {
-		out := rs.Offer(st, ev("f", "2026-12-04T"+ts+"Z", "host", "a"), at("06:00:00"))
-		if ts == "05:02:00" && len(out.Derived) != 1 {
-			t.Fatalf("initial fire derived %d", len(out.Derived))
+	now := at("06:00:00")
+	// Under the threshold: nothing. From the third on: one derived alert per alert.
+	for i, ts := range []string{"05:00:00", "05:01:00", "05:02:00", "05:02:30", "05:03:00"} {
+		out := rs.Offer(st, ev("f", "2026-12-04T"+ts+"Z", "host", "a"), now)
+		want := 0
+		if i >= 2 {
+			want = 1
+		}
+		if len(out.Derived) != want {
+			t.Fatalf("alert %s derived %d, want %d", ts, len(out.Derived), want)
+		}
+		if want == 1 {
+			if got := num(obj(mustObj(t, out.Derived[0]), "window_burst"), "total"); got != float64(i+1) {
+				t.Fatalf("alert %s total %v, want %d", ts, got, i+1)
+			}
 		}
 	}
-	for minute := 3; minute <= 10; minute++ {
-		ts := at(sprintfMin(minute))
-		rs.Offer(st, ev("f", ts.UTC().Format(time.RFC3339), "host", "a"), at("06:00:00"))
-		out := rs.Tick(st, ts, true)
-		if len(out.Derived) != 0 {
-			t.Fatalf("repeat=false tick %s derived %v", sprintfMin(minute), out.Derived)
+	// No alert, no derived alert: the end-of-round check does not remind.
+	for minute := 4; minute <= 20; minute++ {
+		if out := rs.Tick(st, at(sprintfMin(minute)), true); len(out.Derived) != 0 {
+			t.Fatalf("tick %s derived %v", sprintfMin(minute), out.Derived)
 		}
 	}
-	// Below threshold at 05:07 already (window holds 05:03..05:07 = 5, wait that's still >= 3).
-	// After the window slides past the burst: at 05:12 the times 05:03..05:07 expire
-	// (wm-window = 05:07), leaving 05:08..05:10 = 3, still at threshold.
-	// Keep ticking with no new alerts until the group is quiet, then fire again.
-	for minute := 11; minute <= 20; minute++ {
-		out := rs.Tick(st, at(sprintfMin(minute)), true)
-		if len(out.Derived) != 0 {
-			t.Fatalf("tick %s derived while repeat=false", sprintfMin(minute))
-		}
-	}
-	for i, ts := range []string{"05:20:00", "05:21:00", "05:22:00"} {
-		out := rs.Offer(st, ev("f", "2026-12-04T"+ts+"Z", "host", "a"), at("06:00:00"))
+	// The window emptied, so the count starts over.
+	for i, ts := range []string{"05:30:00", "05:31:00", "05:32:00"} {
+		out := rs.Offer(st, ev("f", "2026-12-04T"+ts+"Z", "host", "a"), now)
 		want := 0
 		if i == 2 {
 			want = 1
 		}
 		if len(out.Derived) != want {
-			t.Fatalf("re-fire at %s derived %d, want %d", ts, len(out.Derived), want)
+			t.Fatalf("second burst %s derived %d, want %d", ts, len(out.Derived), want)
 		}
+	}
+	// Another group is counted on its own.
+	if out := rs.Offer(st, ev("f", "2026-12-04T05:32:10Z", "host", "b"), now); len(out.Derived) != 0 {
+		t.Fatalf("group b fired on its first alert: %v", out.Derived)
 	}
 }
 

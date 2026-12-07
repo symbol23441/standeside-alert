@@ -28,8 +28,8 @@ func TestCheckDefaults(t *testing.T) {
 	if r.window != 5*time.Minute || r.windowStr != "5m" {
 		t.Fatalf("window = %s %q, want 5m", r.window, r.windowStr)
 	}
-	if r.threshold != 3 || !r.repeat || r.drop {
-		t.Fatalf("threshold=%d repeat=%v drop=%v", r.threshold, r.repeat, r.drop)
+	if r.threshold != 3 || r.everyAlert || r.drop {
+		t.Fatalf("threshold=%d everyAlert=%v drop=%v", r.threshold, r.everyAlert, r.drop)
 	}
 	if r.when.Match(map[string]any{"kind": "x"}) != true {
 		t.Fatal("empty when should match every alert")
@@ -50,12 +50,15 @@ func TestCheckDefaults(t *testing.T) {
 		t.Fatalf("key=%q keyRe=%v drop=%v", p.key, p.keyRe, p.drop)
 	}
 
-	rs, err = loadBytes([]byte(`[{"type":"window_burst","name":"a","repeat":false}]`))
+	rs, err = loadBytes([]byte(`[{"type":"window_burst","name":"a","every_alert":true}]`))
 	if err != nil {
-		t.Fatalf("count repeat false: %v", err)
+		t.Fatalf("every_alert: %v", err)
 	}
-	if rs.rules[0].repeat {
-		t.Fatal("repeat = true, want false")
+	if !rs.rules[0].everyAlert {
+		t.Fatal("everyAlert = false, want true")
+	}
+	if _, err := loadBytes([]byte(`[{"type":"window_burst","name":"a","repeat":false}]`)); err == nil {
+		t.Fatal("window_burst still accepts repeat")
 	}
 
 	rs, err = loadBytes([]byte(`[{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","repeat":"0"}]`))
