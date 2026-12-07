@@ -8,14 +8,14 @@ import (
 	"standeside-alert/internal/match"
 )
 
-// countState is one count rule's state, stored under State.Rules[name].
-type countState struct {
+// burstState is one count rule's state, stored under State.Rules[name].
+type burstState struct {
 	Def    string                 `json:"def"`
-	Groups map[string]*countGroup `json:"groups,omitempty"`
+	Groups map[string]*burstGroup `json:"groups,omitempty"`
 }
 
-// countGroup is one group of a count rule.
-type countGroup struct {
+// burstGroup is one group of a count rule.
+type burstGroup struct {
 	Values   []string        `json:"values,omitempty"` // one per by field, in by order
 	Times    []int64         `json:"times"`            // ascending
 	Firing   bool            `json:"firing,omitempty"`
@@ -24,13 +24,13 @@ type countGroup struct {
 	Seen     int64           `json:"seen"`           // watermark of the last count, for eviction
 }
 
-// offerCount counts a when it matches. matched is whether it did, which is what
+// offerBurst counts a when it matches. matched is whether it did, which is what
 // makes a drop rule absorb it; derived is the alerts the count produced.
-func (r *rule) offerCount(raw json.RawMessage, a alert, wm int64, host string) (json.RawMessage, bool, []string, []string) {
+func (r *rule) offerBurst(raw json.RawMessage, a alert, wm int64) (json.RawMessage, bool, []string, []string) {
 	if !r.when.Match(a.fields) {
 		return raw, false, nil, nil
 	}
-	cs := decodeCount(raw, r)
+	cs := decodeBurst(raw, r)
 	key, values := groupKey(r, a.fields)
 	var notes []string
 	g := cs.Groups[key]
@@ -41,7 +41,7 @@ func (r *rule) offerCount(raw json.RawMessage, a alert, wm int64, host string) (
 			dropOldestGroup(cs.Groups)
 			notes = append(notes, r.name+": more than 1000 groups, dropping the oldest")
 		}
-		g = &countGroup{Values: values}
+		g = &burstGroup{Values: values}
 		cs.Groups[key] = g
 	}
 	g.Times = insertTime(g.Times, a.at)
@@ -59,19 +59,19 @@ func (r *rule) offerCount(raw json.RawMessage, a alert, wm int64, host string) (
 
 	var derived []string
 	if len(g.Times) >= r.threshold && !g.Firing {
-		derived = append(derived, r.countAlert(g, a.at, host))
+		derived = append(derived, r.burstAlert(g, a.at))
 		g.Firing = true
 		g.LastEmit = a.at
 	}
-	return encodeCount(cs), true, derived, notes
+	return encodeBurst(cs), true, derived, notes
 }
 
-// tickCount expires old times and, once a window has passed since the last
+// tickBurst expires old times and, once a window has passed since the last
 // emit, repeats or leaves the firing state. Groups are visited in key order.
-func (r *rule) tickCount(raw json.RawMessage, wm int64, host string) (json.RawMessage, []string, []string) {
-	cs := decodeCount(raw, r)
+func (r *rule) tickBurst(raw json.RawMessage, wm int64) (json.RawMessage, []string, []string) {
+	cs := decodeBurst(raw, r)
 	if len(cs.Groups) == 0 {
-		return encodeCount(cs), nil, nil
+		return encodeBurst(cs), nil, nil
 	}
 	cutoff := wm - r.window.Milliseconds()
 	keys := make([]string, 0, len(cs.Groups))
@@ -87,7 +87,7 @@ func (r *rule) tickCount(raw json.RawMessage, wm int64, host string) (json.RawMe
 			if len(g.Times) >= r.threshold {
 				g.LastEmit = wm
 				if r.repeat {
-					derived = append(derived, r.countAlert(g, wm, host))
+					derived = append(derived, r.burstAlert(g, wm))
 				}
 			} else {
 				g.Firing = false
@@ -97,24 +97,24 @@ func (r *rule) tickCount(raw json.RawMessage, wm int64, host string) (json.RawMe
 			delete(cs.Groups, k)
 		}
 	}
-	return encodeCount(cs), derived, nil
+	return encodeBurst(cs), derived, nil
 }
 
-func (r *rule) countAlert(g *countGroup, at int64, host string) string {
+func (r *rule) burstAlert(g *burstGroup, at int64) string {
 	group := json.RawMessage("{}")
 	if len(r.by) > 0 {
 		group = groupObject(r.by, g.Values)
 	}
-	extra := []field{
-		{"count", jsonInt(len(g.Times))},
+	block := []field{
+		{"rule", jsonString(r.name)},
+		{"total", jsonInt(len(g.Times))},
 		{"threshold", jsonInt(r.threshold)},
 		{"window", jsonString(r.windowStr)},
 		{"group", group},
 		{"first_ts", jsonString(formatTime(g.Times[0]))},
 		{"last_ts", jsonString(formatTime(g.Times[len(g.Times)-1]))},
-		{"last", g.Last},
 	}
-	return r.build(at, host, extra)
+	return r.build(at, block, g.Last)
 }
 
 // groupObject builds {"by[0]": values[0], ...} with keys in by order.
@@ -191,7 +191,7 @@ func capTimes(times []int64, limit int) []int64 {
 
 // dropOldestGroup removes the group with the smallest Seen. Ties break by key,
 // so the choice does not depend on map iteration order.
-func dropOldestGroup(groups map[string]*countGroup) {
+func dropOldestGroup(groups map[string]*burstGroup) {
 	var oldest string
 	var seen int64
 	first := true
@@ -203,21 +203,21 @@ func dropOldestGroup(groups map[string]*countGroup) {
 	delete(groups, oldest)
 }
 
-func decodeCount(raw json.RawMessage, r *rule) *countState {
-	cs := &countState{Def: r.def, Groups: map[string]*countGroup{}}
+func decodeBurst(raw json.RawMessage, r *rule) *burstState {
+	cs := &burstState{Def: r.def, Groups: map[string]*burstGroup{}}
 	if len(raw) == 0 {
 		return cs
 	}
 	if err := json.Unmarshal(raw, cs); err != nil || cs.Groups == nil {
 		cs.Def = r.def
 		if cs.Groups == nil {
-			cs.Groups = map[string]*countGroup{}
+			cs.Groups = map[string]*burstGroup{}
 		}
 	}
 	return cs
 }
 
-func encodeCount(cs *countState) json.RawMessage {
+func encodeBurst(cs *burstState) json.RawMessage {
 	if len(cs.Groups) == 0 {
 		cs.Groups = nil
 	}

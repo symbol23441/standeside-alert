@@ -112,9 +112,9 @@ func TestCountDerivedGoesThroughRules(t *testing.T) {
 	call := &phone{stub{name: "phone"}}
 	setup(t, 10, feishu, &call.stub)
 	chans[1] = call
-	loadRulesJSON(t, `[{"when":"kind=\"burst\"","action":"render","template":"b.tmpl"}]`,
-		map[string]string{"b.tmpl": "burst x${count}"})
-	loadAggregatesFile(t, `[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]`)
+	loadRulesJSON(t, `[{"when":"window_burst.rule=\"burst\"","action":"render","template":"b.tmpl"}]`,
+		map[string]string{"b.tmpl": "burst x${window_burst.total} ${original.kind}"})
+	loadAggregatesFile(t, `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]`)
 
 	lines := []string{
 		`{"ts":"2026-12-04T05:00:00Z","kind":"f"}`,
@@ -125,8 +125,8 @@ func TestCountDerivedGoesThroughRules(t *testing.T) {
 	if code := runRound(t, lines...); code != 0 {
 		t.Fatalf("run() = %d, want 0", code)
 	}
-	if len(feishu.got) != 1 || feishu.got[0] != "burst x3" {
-		t.Fatalf("feishu got %q, want [burst x3]", feishu.got)
+	if len(feishu.got) != 1 || feishu.got[0] != "burst x3 f" {
+		t.Fatalf("feishu got %q, want [burst x3 f]", feishu.got)
 	}
 	if len(call.got) != 1 {
 		t.Fatalf("phone got %d line(s), want 1: %q", len(call.got), call.got)
@@ -135,15 +135,15 @@ func TestCountDerivedGoesThroughRules(t *testing.T) {
 	if err := json.Unmarshal([]byte(call.got[0]), &m); err != nil {
 		t.Fatalf("phone got non-JSON %q: %v", call.got[0], err)
 	}
-	if m["kind"] != "burst" {
-		t.Fatalf("phone kind %v, want burst", m["kind"])
+	if m["kind"] != "agg_window_burst_alert" {
+		t.Fatalf("phone kind %v, want agg_window_burst_alert", m["kind"])
 	}
 }
 
 func TestKeptOriginalComesBeforeDerived(t *testing.T) {
 	s := &stub{name: "file"}
 	setup(t, 10, s)
-	loadAggregatesFile(t, `[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3}]`)
+	loadAggregatesFile(t, `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3}]`)
 
 	lines := []string{
 		`{"ts":"2026-12-04T05:00:00Z","kind":"f"}`,
@@ -166,8 +166,8 @@ func TestKeptOriginalComesBeforeDerived(t *testing.T) {
 	if err := json.Unmarshal([]byte(s.got[3]), &m); err != nil {
 		t.Fatalf("derived is not JSON %q: %v", s.got[3], err)
 	}
-	if m["kind"] != "burst" {
-		t.Fatalf("derived kind %v, want burst", m["kind"])
+	if m["kind"] != "agg_window_burst_alert" {
+		t.Fatalf("derived kind %v, want agg_window_burst_alert", m["kind"])
 	}
 }
 
@@ -176,7 +176,7 @@ func TestDerivedWithoutRuleIsSentAsJSON(t *testing.T) {
 	setup(t, 10, s)
 	rules = nil
 	cfg.rulesFile = ""
-	loadAggregatesFile(t, `[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]`)
+	loadAggregatesFile(t, `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]`)
 
 	lines := []string{
 		`{"ts":"2026-12-04T05:00:00Z","kind":"f"}`,
@@ -194,8 +194,8 @@ func TestDerivedWithoutRuleIsSentAsJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(s.got[0]), &m); err != nil {
 		t.Fatalf("derived is not JSON %q: %v", s.got[0], err)
 	}
-	if m["kind"] != "burst" {
-		t.Fatalf("kind %v, want burst", m["kind"])
+	if m["kind"] != "agg_window_burst_alert" {
+		t.Fatalf("kind %v, want agg_window_burst_alert", m["kind"])
 	}
 }
 
@@ -258,8 +258,8 @@ func TestPairAcrossRuns(t *testing.T) {
 		if err := json.Unmarshal([]byte(s.got[0]), &m); err != nil {
 			t.Fatalf("derived is not JSON %q: %v", s.got[0], err)
 		}
-		if m["kind"] != "ws_down" {
-			t.Fatalf("kind %v, want ws_down", m["kind"])
+		if m["kind"] != "agg_pair_alert" {
+			t.Fatalf("kind %v, want agg_pair_alert", m["kind"])
 		}
 	})
 }
@@ -292,8 +292,8 @@ func TestTickRunsWithoutNewLines(t *testing.T) {
 	if err := json.Unmarshal([]byte(s.got[0]), &m); err != nil {
 		t.Fatalf("derived is not JSON %q: %v", s.got[0], err)
 	}
-	if m["kind"] != "ws_down" {
-		t.Fatalf("kind %v, want ws_down", m["kind"])
+	if m["kind"] != "agg_pair_alert" {
+		t.Fatalf("kind %v, want agg_pair_alert", m["kind"])
 	}
 
 	now = func() time.Time { return base.Add(2 * time.Minute) }
@@ -328,7 +328,7 @@ func TestBacklogDoesNotTimeOutUnreadClose(t *testing.T) {
 func TestSelfAlertAndUnparsableBypassAggregation(t *testing.T) {
 	s := &stub{name: "file"}
 	setup(t, 10, s)
-	loadAggregatesFile(t, `[{"type":"count","when":"","name":"all","threshold":1,"original":"drop"}]`)
+	loadAggregatesFile(t, `[{"type":"window_burst","when":"","name":"all","threshold":1,"original":"drop"}]`)
 
 	self := `{"ts":"2026-12-04T05:00:00Z","src":"alert-dispatch","kind":"dispatch_failing"}`
 	bad := `not json`
@@ -350,7 +350,7 @@ func TestSelfAlertAndUnparsableBypassAggregation(t *testing.T) {
 func TestRemovingAggregatesDropsState(t *testing.T) {
 	s := &stub{name: "file"}
 	setup(t, 10, s)
-	loadAggregatesFile(t, `[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3}]`)
+	loadAggregatesFile(t, `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3}]`)
 
 	line := `{"ts":"2026-12-04T05:00:00Z","kind":"f"}`
 	now = func() time.Time { return time.Date(2026, 12, 4, 5, 1, 0, 0, time.UTC) }
@@ -374,7 +374,7 @@ func TestRemovingAggregatesDropsState(t *testing.T) {
 func TestAggregateStateSavedWithCursor(t *testing.T) {
 	s := &stub{name: "file"}
 	setup(t, 10, s)
-	loadAggregatesFile(t, `[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]`)
+	loadAggregatesFile(t, `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]`)
 
 	first := []string{
 		`{"ts":"2026-12-04T05:00:00Z","kind":"f"}`,
@@ -421,7 +421,7 @@ func TestAggregateStateSavedWithCursor(t *testing.T) {
 	if err := json.Unmarshal([]byte(s.got[0]), &m); err != nil {
 		t.Fatalf("derived is not JSON %q: %v", s.got[0], err)
 	}
-	if m["kind"] != "burst" {
-		t.Fatalf("kind %v, want burst", m["kind"])
+	if m["kind"] != "agg_window_burst_alert" {
+		t.Fatalf("kind %v, want agg_window_burst_alert", m["kind"])
 	}
 }

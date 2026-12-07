@@ -57,10 +57,6 @@ func TestReplayGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// The derived alert's host is this machine's name. The golden files
-			// write HOST for it, so the comparison does not depend on where it runs.
-			host, _ := os.Hostname()
-			got = strings.ReplaceAll(got, `"host":"`+host+`"`, `"host":"HOST"`)
 			if got != string(want) {
 				t.Fatalf("replay output\n%s\nwant\n%s", got, want)
 			}
@@ -81,14 +77,14 @@ func TestReplayFor(t *testing.T) {
 func TestReplayWithRules(t *testing.T) {
 	loadReplayAggregates(t, "rest")
 
-	loadRulesJSON(t, `[{"when":"kind=\"rest_failed_burst\"","action":"render","template":"b.tmpl"}]`,
-		map[string]string{"b.tmpl": "REST x${count}"})
+	loadRulesJSON(t, `[{"when":"window_burst.rule=\"rest_failed_burst\"","action":"render","template":"b.tmpl"}]`,
+		map[string]string{"b.tmpl": "REST x${window_burst.total}"})
 	got := runReplayFile(t, "rest", 0)
 	if !strings.Contains(got, "\n  REST x3\n") {
 		t.Fatalf("rendered message missing:\n%s", got)
 	}
 
-	loadRulesJSON(t, `[{"when":"kind=\"rest_failed_burst\"","action":"filter"}]`, nil)
+	loadRulesJSON(t, `[{"when":"window_burst.rule=\"rest_failed_burst\"","action":"filter"}]`, nil)
 	got = runReplayFile(t, "rest", 0)
 	if !strings.Contains(got, ", filtered by rule 1\n") {
 		t.Fatalf("filter suffix missing:\n%s", got)

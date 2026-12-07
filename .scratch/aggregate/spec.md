@@ -98,13 +98,12 @@ Status: draft（待确认，未开始实现）
 
 | 字段 | 必填 | 默认 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `type` | 是 | | `"count"` 或 `"pair"` |
+| `type` | 是 | | `"window_burst"`（窗口内超限）、`"window_count"`（定期计数）或 `"pair"`（配对） |
 | `name` | 是 | | 规则名，文件内唯一，只含字母、数字、`_`、`-`；状态按它保存 |
 | `original` | 否 | `"keep"` | `"keep"` 原告警照常发送；`"drop"` 原告警不发给人 |
-| `emit_kind` | 否 | 同 `name` | 派生告警的 `kind` |
-| `emit_fields` | 否 | 无 | 一个 JSON 对象，合并进派生告警的顶层（如 `{"level":"critical","phone_call":true}`）；不能覆盖下文列出的固定字段 |
+| `emit_fields` | 否 | 无 | 一个 JSON 对象，合并进派生告警的顶层（如 `{"level":"critical","phone_call":true}`）；不能用 `ts`、`kind`、`window_burst`、`window_count`、`pair`、`original` |
 
-`count` 的字段：
+`window_burst` 的字段：
 
 | 字段 | 必填 | 默认 | 说明 |
 | ---- | ---- | ---- | ---- |
@@ -113,6 +112,15 @@ Status: draft（待确认，未开始实现）
 | `window` | 否 | `"5m"` | 窗口长度 |
 | `threshold` | 否 | `3` | 窗口内达到这个数量时产出 |
 | `repeat` | 否 | `true` | `true`：超过阈值期间每个窗口再产出一次；`false`：只在越过阈值时产出一次 |
+
+`window_count` 的字段：
+
+| 字段 | 必填 | 默认 | 说明 |
+| ---- | ---- | ---- | ---- |
+| `when` | 否 | 空（匹配所有） | 计入哪些告警 |
+| `by` | 否 | 无（全部算一组） | 分组字段列表，每个分组各产出一条 |
+| `every` | 否 | `"1h"` | 时段长度，至少 `"1m"`。时段按 `ALERT_TZ` 的时区对齐：`"1h"` 是每个整点，`"24h"` 是每天零点；没设 `ALERT_TZ` 按 UTC |
+| `threshold` | 否 | `1` | 时段内至少有这么多条才产出；默认 1，即一条都没有的时段不产出 |
 
 `pair` 的字段：
 
@@ -130,7 +138,7 @@ Status: draft（待确认，未开始实现）
 
 ```json
 [
-  {"type": "count", "name": "rest_failed_burst",
+  {"type": "window_burst", "name": "rest_failed_burst",
    "when": "kind=\"rest_request_failed\", failure=\"SENT_UNKNOWN\"",
    "by": ["host", "origin"], "window": "5m", "threshold": 3, "original": "drop"},
 
@@ -138,11 +146,11 @@ Status: draft（待确认，未开始实现）
    "open": "kind=\"ws_closed\"", "close": "kind=\"ws_reconnected\"",
    "key": "conn", "key_regex": "^(.*)#\\d+$", "within": "5s", "original": "drop"},
 
-  {"type": "count", "name": "ws_flapping",
+  {"type": "window_burst", "name": "ws_flapping",
    "when": "kind=\"ws_closed\"", "by": ["host"], "window": "5m", "threshold": 10},
 
-  {"type": "count", "name": "ws_down_many",
-   "when": "kind=\"ws_down\"", "window": "5m", "threshold": 3,
+  {"type": "window_burst", "name": "ws_down_many",
+   "when": "pair.rule=\"ws_down\"", "window": "5m", "threshold": 3,
    "emit_fields": {"level": "critical", "phone_call": true}}
 ]
 ```
@@ -153,21 +161,21 @@ Status: draft（待确认，未开始实现）
 - **水位**是聚合认为"现在已经到了什么时刻"，保存在状态里，只前进不后退，且不超过当前时刻。每处理一行，水位前进到这一行的时间（时间更早的行不让水位后退，但仍按它自己的时间计入窗口和配对）。本轮把告警文件读到了末尾时，水位再前进到当前时刻；因为 `ALERT_BATCH_MAX` 还有行没读时，水位停在最后处理的那一行。所有"到时间了吗"的判断（配对超时、重复提醒、计数的重复产出）都拿水位比较，不拿当前时刻比较。这样发送方停机后处理积压时，后面还没读到的"结束"告警不会被当成没来。
 - 定时器每分钟一轮，所以时限的实际精度是一分钟：`within: "5s"` 的意思是"断连后下一轮运行时已过 5 秒且仍未看到结束"。
 
-### 计数的行为
+### 窗口内超限（`window_burst`）的行为
 
 - 每个分组保存窗口内匹配告警的时间。一条匹配的告警到达后，窗口 `(t - window, t]` 内的数量达到 `threshold` 且该分组不在"已触发"状态时：产出一条派生告警，分组进入已触发状态。
 - 已触发期间不再逐条产出。每轮运行结束时，水位距离上次产出已满一个 `window` 的分组：窗口内数量仍达到阈值且 `repeat` 为 `true` 时再产出一条（带最新数量）；数量已低于阈值时退出已触发状态，不发消息。`repeat` 为 `false` 时只做后一半。
 - 派生告警的 `ts` 是条件成立的时刻（触发它的那条告警的时间，或重复产出时的水位）。
 
-派生告警的固定字段：
+派生告警（结构见下文"派生告警的结构"）：
 
 ```json
-{"ts": "...", "src": "alert-dispatch", "kind": "<emit_kind>", "host": "<发送方主机名>",
- "aggregate": "<name>", "type": "count",
- "count": 3, "threshold": 3, "window": "5m",
- "group": {"host": "dc02", "origin": "fapi.binance.com:443"},
- "first_ts": "...", "last_ts": "...",
- "last": { 最后一条被计入的原告警，完整对象 }}
+{"ts": "...", "kind": "agg_window_burst_alert",
+ "window_burst": {"rule": "<name>", "total": 3, "threshold": 3, "window": "5m",
+           "group": {"host": "dc02", "origin": "fapi.binance.com:443"},
+           "first_ts": "...", "last_ts": "..."},
+ <emit_fields>,
+ "original": { 最后一条被计入的原告警，完整对象 }}
 ```
 
 ### 配对的行为
@@ -179,17 +187,25 @@ Status: draft（待确认，未开始实现）
 - 一条告警同时满足 `open` 和 `close` 是配置上的矛盾：按 `close` 处理。
 - 派生告警的 `ts`：首次是 `开始时间 + within`，重复提醒是当时的水位。
 
-派生告警的固定字段：
+派生告警：
 
 ```json
-{"ts": "...", "src": "alert-dispatch", "kind": "<emit_kind>", "host": "<发送方主机名>",
- "aggregate": "<name>", "type": "pair",
- "key": "binance-linear-trade-dc02-...-00",
- "open_ts": "...", "within": "5s", "waited": "1m4s", "reminder": 0,
- "open": { "开始"告警，完整对象 }}
+{"ts": "...", "kind": "agg_pair_alert",
+ "pair": {"rule": "<name>", "key": "binance-linear-trade-dc02-...-00",
+          "open_ts": "...", "within": "5s", "waited": "1m4s", "reminder": 0},
+ <emit_fields>,
+ "original": { "开始"告警，完整对象 }}
 ```
 
 `reminder` 是第几次重复提醒，首次为 0。
+
+### 定期计数（`window_count`）
+
+（2026-12-07 新增；原来的 `count` 类型同时改名为 `window_burst`）每个 `every` 时段结束后，对每个有数据的分组产出一条"这段时间发生了多少次"，没有发生的不产出。时段在 `ALERT_TZ` 的时区对齐。行为细节见 `docs/DESIGN.md` 3.10，派生告警样例见 `docs/CHANNELS.md` 1.6。
+
+### 派生告警的结构
+
+（2026-12-07 修订）顶层只有 `ts`、`kind`（固定 `agg_<规则类型>_alert`；去掉了 `emit_kind`，规则名在块里的 `rule`，避免派生告警与写入方的 kind 同名）、以规则类型为键的聚合信息块（`window_burst`、`window_count` 或 `pair`）、`emit_fields`、`original`（原告警完整对象）。发送方不填 `host`、`src` 等业务字段：原先派生告警带发送方主机名和 `src: "alert-dispatch"`、聚合字段铺在顶层（19 个保留名），配置者要按发送方规定的结构写模板，且 `emit_fields` 很容易撞名。改为分块后保留名只剩六个，业务字段一律从 `original` 取。
 
 ### 迭代与顺序
 

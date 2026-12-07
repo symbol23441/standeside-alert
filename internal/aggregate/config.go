@@ -19,26 +19,20 @@ import (
 	"standeside-alert/internal/match"
 )
 
-// Options is the environment the dispatcher gives Load.
-type Options struct {
-	Host string // the host field of a derived alert
-}
-
 // Rules is a loaded, checked aggregate rules file.
 type Rules struct {
 	rules []rule
-	opts  Options
+	loc   *time.Location // where a window_count period starts; nil = UTC
 }
 
 type rule struct {
-	typ        string // "count" | "pair"
+	typ        string // "window_burst" | "window_count" | "pair"
 	name       string
-	drop       bool // original == "drop"
-	emitKind   string
+	drop       bool    // original == "drop"
 	emitFields []field // in key order
 	def        string  // the rule's canonical JSON, so a changed definition is noticed
 
-	// count
+	// window_burst
 	when      match.Set
 	whenStr   string
 	by        []string
@@ -46,6 +40,10 @@ type rule struct {
 	windowStr string
 	threshold int
 	repeat    bool
+
+	// window_count (it shares when, by and threshold with window_burst)
+	every    time.Duration
+	everyStr string
 
 	// pair
 	open, close       match.Set
@@ -65,22 +63,25 @@ type field struct {
 	value json.RawMessage
 }
 
-// fixedFields are the names a derived alert always carries, so emit_fields may
-// not use them. The list is the one in plan.md "固定值".
+// fixedFields are the top-level names a derived alert always carries, so
+// emit_fields may not use them: ts, kind, the block of each rule type and
+// original, the alert it came from.
 var fixedFields = map[string]bool{
-	"ts": true, "src": true, "kind": true, "host": true, "aggregate": true, "type": true,
-	"count": true, "threshold": true, "window": true, "group": true, "first_ts": true, "last_ts": true, "last": true,
-	"key": true, "open_ts": true, "within": true, "waited": true, "reminder": true, "open": true,
+	"ts": true, "kind": true, "window_burst": true, "window_count": true, "pair": true, "original": true,
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 var commonKeys = map[string]bool{
-	"type": true, "name": true, "original": true, "emit_kind": true, "emit_fields": true,
+	"type": true, "name": true, "original": true, "emit_fields": true,
 }
 
-var countKeys = map[string]bool{
+var burstKeys = map[string]bool{
 	"when": true, "by": true, "window": true, "threshold": true, "repeat": true,
+}
+
+var tallyKeys = map[string]bool{
+	"when": true, "by": true, "every": true, "threshold": true,
 }
 
 var pairKeys = map[string]bool{
@@ -88,18 +89,24 @@ var pairKeys = map[string]bool{
 }
 
 // Load reads the aggregate rules file at path and checks it. Any problem is
-// returned as an error.
-func Load(path string, opts Options) (*Rules, error) {
+// returned as an error. loc is the zone window_count periods are aligned in
+// (an hour starts on the hour there, a day at its midnight); nil is UTC.
+func Load(path string, loc *time.Location) (*Rules, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	return check(data, opts)
+	rs, err := check(data)
+	if err != nil {
+		return nil, err
+	}
+	rs.loc = loc
+	return rs, nil
 }
 
 // Check validates rules-file bytes the way Load does, without reading a file.
 func Check(data []byte) error {
-	_, err := check(data, Options{})
+	_, err := check(data)
 	return err
 }
 
@@ -111,7 +118,7 @@ func (rs *Rules) Len() int {
 	return len(rs.rules)
 }
 
-// Longest is the longest window or within of any rule, or 0 when there are none.
+// Longest is the longest window, within or every of any rule, or 0 when there are none.
 func (rs *Rules) Longest() time.Duration {
 	if rs == nil {
 		return 0
@@ -124,11 +131,14 @@ func (rs *Rules) Longest() time.Duration {
 		if r.within > longest {
 			longest = r.within
 		}
+		if r.every > longest {
+			longest = r.every
+		}
 	}
 	return longest
 }
 
-func check(data []byte, opts Options) (*Rules, error) {
+func check(data []byte) (*Rules, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	var raw json.RawMessage
 	if err := dec.Decode(&raw); err != nil {
@@ -142,7 +152,7 @@ func check(data []byte, opts Options) (*Rules, error) {
 	if err := json.Unmarshal(raw, &entries); err != nil {
 		return nil, fmt.Errorf("aggregate rules must be a JSON array: %v", err)
 	}
-	rs := &Rules{opts: opts}
+	rs := &Rules{}
 	seen := map[string]int{}
 	for i, entry := range entries {
 		r, err := compileRule(entry)
@@ -185,8 +195,10 @@ func compileRule(entry json.RawMessage) (rule, error) {
 	}
 	var allowed map[string]bool
 	switch r.typ {
-	case "count":
-		allowed = countKeys
+	case "window_burst":
+		allowed = burstKeys
+	case "window_count":
+		allowed = tallyKeys
 	case "pair":
 		allowed = pairKeys
 	case "":
@@ -195,7 +207,7 @@ func compileRule(entry json.RawMessage) (rule, error) {
 		r.name = ""
 		return r, fmt.Errorf("type is required")
 	default:
-		return r, fmt.Errorf("type %q is not \"count\" or \"pair\"", r.typ)
+		return r, fmt.Errorf("type %q is not \"window_burst\", \"window_count\" or \"pair\"", r.typ)
 	}
 	for key := range obj {
 		if !commonKeys[key] && !allowed[key] {
@@ -209,15 +221,6 @@ func compileRule(entry json.RawMessage) (rule, error) {
 		return r, fmt.Errorf("name %q must match [A-Za-z0-9_-]+", r.name)
 	}
 
-	r.emitKind = r.name
-	if raw, ok := obj["emit_kind"]; ok {
-		if err := json.Unmarshal(raw, &r.emitKind); err != nil {
-			return r, fmt.Errorf("emit_kind: %v", err)
-		}
-		if r.emitKind == "" {
-			return r, fmt.Errorf("emit_kind must not be empty")
-		}
-	}
 	original := "keep"
 	if raw, ok := obj["original"]; ok {
 		if err := json.Unmarshal(raw, &original); err != nil {
@@ -238,8 +241,10 @@ func compileRule(entry json.RawMessage) (rule, error) {
 	r.emitFields = fields
 
 	switch r.typ {
-	case "count":
-		err = compileCount(&r, obj)
+	case "window_burst":
+		err = compileBurst(&r, obj)
+	case "window_count":
+		err = compileTally(&r, obj)
 	case "pair":
 		err = compilePair(&r, obj)
 	}
@@ -254,27 +259,9 @@ func compileRule(entry json.RawMessage) (rule, error) {
 	return r, nil
 }
 
-func compileCount(r *rule, obj map[string]json.RawMessage) error {
-	when := ""
-	if raw, ok := obj["when"]; ok {
-		if err := json.Unmarshal(raw, &when); err != nil {
-			return fmt.Errorf("when: %v", err)
-		}
-	}
-	set, err := match.Parse(when)
-	if err != nil {
-		return fmt.Errorf("when: %v", err)
-	}
-	r.when, r.whenStr = set, when
-	if raw, ok := obj["by"]; ok {
-		if err := json.Unmarshal(raw, &r.by); err != nil {
-			return fmt.Errorf("by: %v", err)
-		}
-		for _, p := range r.by {
-			if !validPath(p) {
-				return fmt.Errorf("by: bad field name %q", p)
-			}
-		}
+func compileBurst(r *rule, obj map[string]json.RawMessage) error {
+	if err := compileWhenBy(r, obj); err != nil {
+		return err
 	}
 	r.windowStr = "5m"
 	if raw, ok := obj["window"]; ok {
@@ -301,6 +288,62 @@ func compileCount(r *rule, obj map[string]json.RawMessage) error {
 		if err := json.Unmarshal(raw, &r.repeat); err != nil {
 			return fmt.Errorf("repeat: %v", err)
 		}
+	}
+	return nil
+}
+
+// compileWhenBy reads the when and by a counting rule groups alerts with.
+func compileWhenBy(r *rule, obj map[string]json.RawMessage) error {
+	when := ""
+	if raw, ok := obj["when"]; ok {
+		if err := json.Unmarshal(raw, &when); err != nil {
+			return fmt.Errorf("when: %v", err)
+		}
+	}
+	set, err := match.Parse(when)
+	if err != nil {
+		return fmt.Errorf("when: %v", err)
+	}
+	r.when, r.whenStr = set, when
+	if raw, ok := obj["by"]; ok {
+		if err := json.Unmarshal(raw, &r.by); err != nil {
+			return fmt.Errorf("by: %v", err)
+		}
+		for _, p := range r.by {
+			if !validPath(p) {
+				return fmt.Errorf("by: bad field name %q", p)
+			}
+		}
+	}
+	return nil
+}
+
+func compileTally(r *rule, obj map[string]json.RawMessage) error {
+	if err := compileWhenBy(r, obj); err != nil {
+		return err
+	}
+	r.everyStr = "1h"
+	if raw, ok := obj["every"]; ok {
+		if err := json.Unmarshal(raw, &r.everyStr); err != nil {
+			return fmt.Errorf("every: %v", err)
+		}
+	}
+	d, err := positiveDuration("every", r.everyStr)
+	if err != nil {
+		return err
+	}
+	if d < time.Minute {
+		return fmt.Errorf("every must be at least 1m, the dispatcher runs once a minute")
+	}
+	r.every = d
+	r.threshold = 1
+	if raw, ok := obj["threshold"]; ok {
+		if err := json.Unmarshal(raw, &r.threshold); err != nil {
+			return fmt.Errorf("threshold: %v", err)
+		}
+	}
+	if r.threshold < 1 {
+		return fmt.Errorf("threshold must be at least 1")
 	}
 	return nil
 }
@@ -457,14 +500,13 @@ func validPath(p string) bool {
 	return true
 }
 
-// countDef and pairDef are one rule with its defaults filled in. They are
+// burstDef and pairDef are one rule with its defaults filled in. They are
 // marshalled in this field order, so two files that mean the same thing produce
 // the same def and a changed definition is visible as a different string.
-type countDef struct {
+type burstDef struct {
 	Type       string          `json:"type"`
 	Name       string          `json:"name"`
 	Original   string          `json:"original"`
-	EmitKind   string          `json:"emit_kind"`
 	EmitFields json.RawMessage `json:"emit_fields,omitempty"`
 	When       string          `json:"when,omitempty"`
 	By         []string        `json:"by,omitempty"`
@@ -473,11 +515,21 @@ type countDef struct {
 	Repeat     bool            `json:"repeat"`
 }
 
+type tallyDef struct {
+	Type       string          `json:"type"`
+	Name       string          `json:"name"`
+	Original   string          `json:"original"`
+	EmitFields json.RawMessage `json:"emit_fields,omitempty"`
+	When       string          `json:"when,omitempty"`
+	By         []string        `json:"by,omitempty"`
+	Every      string          `json:"every"`
+	Threshold  int             `json:"threshold"`
+}
+
 type pairDef struct {
 	Type       string          `json:"type"`
 	Name       string          `json:"name"`
 	Original   string          `json:"original"`
-	EmitKind   string          `json:"emit_kind"`
 	EmitFields json.RawMessage `json:"emit_fields,omitempty"`
 	Open       string          `json:"open"`
 	Close      string          `json:"close"`
@@ -495,14 +547,19 @@ func canonical(r rule, original string) (string, error) {
 	}
 	var v any
 	switch r.typ {
-	case "count":
-		v = countDef{
-			Type: r.typ, Name: r.name, Original: original, EmitKind: r.emitKind, EmitFields: fields,
+	case "window_count":
+		v = tallyDef{
+			Type: r.typ, Name: r.name, Original: original, EmitFields: fields,
+			When: r.whenStr, By: r.by, Every: r.everyStr, Threshold: r.threshold,
+		}
+	case "window_burst":
+		v = burstDef{
+			Type: r.typ, Name: r.name, Original: original, EmitFields: fields,
 			When: r.whenStr, By: r.by, Window: r.windowStr, Threshold: r.threshold, Repeat: r.repeat,
 		}
 	case "pair":
 		d := pairDef{
-			Type: r.typ, Name: r.name, Original: original, EmitKind: r.emitKind, EmitFields: fields,
+			Type: r.typ, Name: r.name, Original: original, EmitFields: fields,
 			Open: r.openStr, Close: r.closeStr, Within: r.withinStr, Repeat: r.repeatStr, MaxWait: r.maxWaitStr,
 		}
 		if r.key != "" {

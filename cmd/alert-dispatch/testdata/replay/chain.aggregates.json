@@ -10,9 +10,9 @@
     "original": "drop"
   },
   {
-    "type": "count",
+    "type": "window_burst",
     "name": "ws_down_many",
-    "when": "kind=\"ws_down\"",
+    "when": "pair.rule=\"ws_down\"",
     "window": "5m",
     "threshold": 3,
     "emit_fields": {

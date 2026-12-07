@@ -18,27 +18,39 @@ func formatTime(ms int64) string {
 	return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
-// build joins one derived alert in a fixed field order: ts, src, kind, host,
-// aggregate, type, then extra in the caller's order, then the rule's emit_fields
-// in key order. Values are encoded with encoding/json so the line is valid JSON
-// while the order stays the one the caller chose.
-func (r *rule) build(at int64, host string, extra []field) string {
+// derivedKind is the kind every derived alert of a rule type carries. It is fixed so
+// a derived alert never looks like one a writer wrote; which rule produced it is
+// the rule field of its block.
+func derivedKind(typ string) string {
+	return "agg_" + typ + "_alert"
+}
+
+// build joins one derived alert in a fixed field order: ts, kind, the rule's
+// block under its type ("window_burst", "window_count" or "pair", fields in the caller's order), the
+// rule's emit_fields in key order, then original, the alert it came from, as
+// written. The dispatcher adds nothing else: every other field a person wants
+// comes from original or emit_fields.
+func (r *rule) build(at int64, block []field, original json.RawMessage) string {
 	var b []byte
 	b = append(b, '{')
 	b = appendField(b, "ts", jsonString(formatTime(at)))
-	b = appendField(b, "src", jsonString("alert-dispatch"))
-	b = appendField(b, "kind", jsonString(r.emitKind))
-	b = appendField(b, "host", jsonString(host))
-	b = appendField(b, "aggregate", jsonString(r.name))
-	b = appendField(b, "type", jsonString(r.typ))
-	for _, f := range extra {
-		b = appendField(b, f.key, f.value)
-	}
+	b = appendField(b, "kind", jsonString(derivedKind(r.typ)))
+	b = appendField(b, r.typ, object(block))
 	for _, f := range r.emitFields {
 		b = appendField(b, f.key, f.value)
 	}
+	b = appendField(b, "original", original)
 	b = append(b, '}')
 	return string(b)
+}
+
+// object joins fields into a JSON object in the given order.
+func object(fields []field) json.RawMessage {
+	b := []byte{'{'}
+	for _, f := range fields {
+		b = appendField(b, f.key, f.value)
+	}
+	return append(b, '}')
 }
 
 func appendField(b []byte, key string, value json.RawMessage) []byte {

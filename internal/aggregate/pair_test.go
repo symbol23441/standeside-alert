@@ -31,7 +31,7 @@ func pairRulesNamed(t *testing.T, body, extra string) *Rules {
 	if extra != "" {
 		body = body[:len(body)-1] + "," + extra + "}"
 	}
-	rs, err := check([]byte("["+body+"]"), Options{Host: "dc02"})
+	rs, err := check([]byte("[" + body + "]"))
 	if err != nil {
 		t.Fatalf("rules: %v", err)
 	}
@@ -115,18 +115,19 @@ func TestPairTimesOut(t *testing.T) {
 		t.Fatalf("derived %d, want 1: %+v", len(out.Derived), out)
 	}
 	m := mustObj(t, out.Derived[0])
-	if str(m, "kind") != "ws_down" || str(m, "type") != "pair" || str(m, "key") != "c-00" {
-		t.Fatalf("identity: %v", m)
+	if len(m) != 4 || str(m, "kind") != "agg_pair_alert" || str(m, "ts") != "2026-12-03T07:26:56.705Z" {
+		t.Fatalf("top level: want only ts, kind, pair, original: %v", m)
 	}
-	if str(m, "open_ts") != "2026-12-03T07:26:51.705Z" || str(m, "ts") != "2026-12-03T07:26:56.705Z" {
-		t.Fatalf("times open_ts=%v ts=%v", m["open_ts"], m["ts"])
+	p := obj(m, "pair")
+	if str(p, "rule") != "ws_down" || str(p, "key") != "c-00" || str(p, "open_ts") != "2026-12-03T07:26:51.705Z" {
+		t.Fatalf("pair block: %v", p)
 	}
-	if str(m, "within") != "5s" || str(m, "waited") != "8s" || num(m, "reminder") != 0 {
-		t.Fatalf("within=%v waited=%v reminder=%v", m["within"], m["waited"], m["reminder"])
+	if str(p, "within") != "5s" || str(p, "waited") != "8s" || num(p, "reminder") != 0 {
+		t.Fatalf("within=%v waited=%v reminder=%v", p["within"], p["waited"], p["reminder"])
 	}
-	open, _ := m["open"].(map[string]any)
-	if str(open, "kind") != "ws_closed" || str(open, "conn") != "c-00#3" || str(open, "ts") != "2026-12-03T07:26:51.705Z" {
-		t.Fatalf("open = %v", open)
+	original := obj(m, "original")
+	if str(original, "kind") != "ws_closed" || str(original, "conn") != "c-00#3" || str(original, "ts") != "2026-12-03T07:26:51.705Z" {
+		t.Fatalf("original = %v", original)
 	}
 	out = rs.Tick(st, day3("07:28:00"), true)
 	if len(out.Derived) != 0 {
@@ -160,12 +161,13 @@ func TestPairReminds(t *testing.T) {
 		t.Fatalf("reminders %d, want 2: %v", len(got), got)
 	}
 	m1 := mustObj(t, got[0][3:])
-	if num(m1, "reminder") != 1 || str(m1, "ts") != "2026-12-03T07:37:00.000Z" || str(m1, "waited") != "10m8s" {
-		t.Fatalf("first reminder reminder=%v ts=%v waited=%v", m1["reminder"], m1["ts"], m1["waited"])
+	p1 := obj(m1, "pair")
+	if num(p1, "reminder") != 1 || str(m1, "ts") != "2026-12-03T07:37:00.000Z" || str(p1, "waited") != "10m8s" {
+		t.Fatalf("first reminder reminder=%v ts=%v waited=%v", p1["reminder"], m1["ts"], p1["waited"])
 	}
-	m2 := mustObj(t, got[1][3:])
-	if num(m2, "reminder") != 2 {
-		t.Fatalf("second reminder %v", m2["reminder"])
+	p2 := obj(mustObj(t, got[1][3:]), "pair")
+	if num(p2, "reminder") != 2 {
+		t.Fatalf("second reminder %v", p2["reminder"])
 	}
 	if n := len(pairStateOf(t, st, "ws_down").Open); n != 0 {
 		t.Fatalf("records left after reconnect: %d", n)
@@ -224,7 +226,7 @@ func TestPairKey(t *testing.T) {
 		rs.Offer(st, line, now)
 	}
 	out := rs.Tick(st, day3("07:01:00"), true)
-	if len(out.Derived) != 1 || str(mustObj(t, out.Derived[0]), "key") != "b" {
+	if len(out.Derived) != 1 || str(obj(mustObj(t, out.Derived[0]), "pair"), "key") != "b" {
 		t.Fatalf("derived %v", out.Derived)
 	}
 
@@ -244,7 +246,7 @@ func TestPairKey(t *testing.T) {
 		t.Fatalf("plain key not stored: %s", st.Rules["ws_down"])
 	}
 
-	nokey, err := check([]byte(`[{"type":"pair","name":"one","open":"kind=\"ws_closed\"","close":"kind=\"ws_reconnected\"","within":"5s"}]`), Options{Host: "dc02"})
+	nokey, err := check([]byte(`[{"type":"pair","name":"one","open":"kind=\"ws_closed\"","close":"kind=\"ws_reconnected\"","within":"5s"}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,14 +276,14 @@ func TestPairDuplicateOpenKeepsFirst(t *testing.T) {
 	if len(out.Derived) != 1 {
 		t.Fatalf("derived %d", len(out.Derived))
 	}
-	if got := str(mustObj(t, out.Derived[0]), "open_ts"); got != "2026-12-03T07:00:00.000Z" {
+	if got := str(obj(mustObj(t, out.Derived[0]), "pair"), "open_ts"); got != "2026-12-03T07:00:00.000Z" {
 		t.Fatalf("open_ts = %s", got)
 	}
 }
 
 func TestPairCloseWinsWhenBothMatch(t *testing.T) {
 	body := `{"type":"pair","name":"both","open":"kind=\"ws_closed\"","close":"kind=\"ws_closed\"","within":"5s"}`
-	rs, err := check([]byte("["+body+"]"), Options{Host: "dc02"})
+	rs, err := check([]byte("[" + body + "]"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,8 +352,8 @@ func TestPairCaps(t *testing.T) {
 
 func TestPairThenCount(t *testing.T) {
 	pair := pairRule
-	count := `{"type":"count","name":"ws_down_many","when":"kind=\"ws_down\"","window":"5m","threshold":3}`
-	rs, err := check([]byte("["+pair+","+count+"]"), Options{Host: "dc02"})
+	count := `{"type":"window_burst","name":"ws_down_many","when":"pair.rule=\"ws_down\"","window":"5m","threshold":3}`
+	rs, err := check([]byte("[" + pair + "," + count + "]"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,20 +371,20 @@ func TestPairThenCount(t *testing.T) {
 		t.Fatalf("derived %d by %v", len(out.Derived), out.DerivedBy)
 	}
 	for i := 0; i < 3; i++ {
-		if out.DerivedBy[i] != "ws_down" || str(mustObj(t, out.Derived[i]), "kind") != "ws_down" {
+		if out.DerivedBy[i] != "ws_down" || str(mustObj(t, out.Derived[i]), "kind") != "agg_pair_alert" {
 			t.Fatalf("derived %d by %s: %s", i, out.DerivedBy[i], out.Derived[i])
 		}
 	}
 	keys := []string{
-		str(mustObj(t, out.Derived[0]), "key"),
-		str(mustObj(t, out.Derived[1]), "key"),
-		str(mustObj(t, out.Derived[2]), "key"),
+		str(obj(mustObj(t, out.Derived[0]), "pair"), "key"),
+		str(obj(mustObj(t, out.Derived[1]), "pair"), "key"),
+		str(obj(mustObj(t, out.Derived[2]), "pair"), "key"),
 	}
 	if keys[0] != "a" || keys[1] != "b" || keys[2] != "c" {
 		t.Fatalf("keys %v, want a b c", keys)
 	}
 	many := mustObj(t, out.Derived[3])
-	if out.DerivedBy[3] != "ws_down_many" || str(many, "kind") != "ws_down_many" || num(many, "count") != 3 {
+	if out.DerivedBy[3] != "ws_down_many" || str(many, "kind") != "agg_window_burst_alert" || str(obj(many, "window_burst"), "rule") != "ws_down_many" || num(obj(many, "window_burst"), "total") != 3 || str(obj(obj(many, "original"), "pair"), "key") != "c" {
 		t.Fatalf("count derived by %s: %s", out.DerivedBy[3], out.Derived[3])
 	}
 }

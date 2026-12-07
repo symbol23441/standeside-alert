@@ -10,11 +10,11 @@ import (
 
 // loadBytes is Load without a file, so the tests can hand rules in as text.
 func loadBytes(data []byte) (*Rules, error) {
-	return check(data, Options{})
+	return check(data)
 }
 
 func TestCheckDefaults(t *testing.T) {
-	rs, err := loadBytes([]byte(`[{"type":"count","name":"a"}]`))
+	rs, err := loadBytes([]byte(`[{"type":"window_burst","name":"a"}]`))
 	if err != nil {
 		t.Fatalf("count defaults: %v", err)
 	}
@@ -22,14 +22,14 @@ func TestCheckDefaults(t *testing.T) {
 		t.Fatalf("Len = %d, want 1", rs.Len())
 	}
 	r := rs.rules[0]
-	if r.typ != "count" || r.name != "a" {
+	if r.typ != "window_burst" || r.name != "a" {
 		t.Fatalf("rule = %s %q", r.typ, r.name)
 	}
 	if r.window != 5*time.Minute || r.windowStr != "5m" {
 		t.Fatalf("window = %s %q, want 5m", r.window, r.windowStr)
 	}
-	if r.threshold != 3 || !r.repeat || r.drop || r.emitKind != "a" {
-		t.Fatalf("threshold=%d repeat=%v drop=%v emitKind=%q", r.threshold, r.repeat, r.drop, r.emitKind)
+	if r.threshold != 3 || !r.repeat || r.drop {
+		t.Fatalf("threshold=%d repeat=%v drop=%v", r.threshold, r.repeat, r.drop)
 	}
 	if r.when.Match(map[string]any{"kind": "x"}) != true {
 		t.Fatal("empty when should match every alert")
@@ -46,11 +46,11 @@ func TestCheckDefaults(t *testing.T) {
 	if p.repeatEvery != 10*time.Minute || p.maxWait != 24*time.Hour {
 		t.Fatalf("repeatEvery=%s maxWait=%s", p.repeatEvery, p.maxWait)
 	}
-	if p.key != "" || p.keyRe != nil || p.drop || p.emitKind != "p" {
-		t.Fatalf("key=%q keyRe=%v drop=%v emitKind=%q", p.key, p.keyRe, p.drop, p.emitKind)
+	if p.key != "" || p.keyRe != nil || p.drop {
+		t.Fatalf("key=%q keyRe=%v drop=%v", p.key, p.keyRe, p.drop)
 	}
 
-	rs, err = loadBytes([]byte(`[{"type":"count","name":"a","repeat":false}]`))
+	rs, err = loadBytes([]byte(`[{"type":"window_burst","name":"a","repeat":false}]`))
 	if err != nil {
 		t.Fatalf("count repeat false: %v", err)
 	}
@@ -77,25 +77,28 @@ func TestCheckErrors(t *testing.T) {
 		{"not array", `{}`, "array", ""},
 		{"missing type", `[{"name":"a"}]`, "type", "rule 1: "},
 		{"bad type", `[{"type":"sum","name":"a"}]`, "type", "rule 1 (a): "},
-		{"missing name", `[{"type":"count"}]`, "name", "rule 1: "},
-		{"bad name", `[{"type":"count","name":"a b"}]`, "name", "rule 1 (a b): "},
-		{"duplicate", `[{"type":"count","name":"a"},{"type":"count","name":"a"}]`, "duplicate", "rule 2 (a): "},
-		{"bad when", `[{"type":"count","name":"a","when":"kind="}]`, "when", "rule 1 (a): "},
-		{"window words", `[{"type":"count","name":"a","window":"5 minutes"}]`, "window", "rule 1 (a): "},
-		{"window zero", `[{"type":"count","name":"a","window":"0s"}]`, "window", "rule 1 (a): "},
-		{"window negative", `[{"type":"count","name":"a","window":"-1m"}]`, "window", "rule 1 (a): "},
-		{"threshold zero", `[{"type":"count","name":"a","threshold":0}]`, "threshold", "rule 1 (a): "},
-		{"original hide", `[{"type":"count","name":"a","original":"hide"}]`, "original", "rule 1 (a): "},
+		{"missing name", `[{"type":"window_burst"}]`, "name", "rule 1: "},
+		{"bad name", `[{"type":"window_burst","name":"a b"}]`, "name", "rule 1 (a b): "},
+		{"duplicate", `[{"type":"window_burst","name":"a"},{"type":"window_burst","name":"a"}]`, "duplicate", "rule 2 (a): "},
+		{"bad when", `[{"type":"window_burst","name":"a","when":"kind="}]`, "when", "rule 1 (a): "},
+		{"window words", `[{"type":"window_burst","name":"a","window":"5 minutes"}]`, "window", "rule 1 (a): "},
+		{"window zero", `[{"type":"window_burst","name":"a","window":"0s"}]`, "window", "rule 1 (a): "},
+		{"window negative", `[{"type":"window_burst","name":"a","window":"-1m"}]`, "window", "rule 1 (a): "},
+		{"threshold zero", `[{"type":"window_burst","name":"a","threshold":0}]`, "threshold", "rule 1 (a): "},
+		{"original hide", `[{"type":"window_burst","name":"a","original":"hide"}]`, "original", "rule 1 (a): "},
 		{"pair no open", `[{"type":"pair","name":"p","close":"kind=\"c\""}]`, "open", "rule 1 (p): "},
 		{"pair no close", `[{"type":"pair","name":"p","open":"kind=\"o\""}]`, "close", "rule 1 (p): "},
 		{"bad regex", `[{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","key":"conn","key_regex":"("}]`, "key_regex", "rule 1 (p): "},
 		{"regex no group", `[{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","key":"conn","key_regex":"abc"}]`, "key_regex", "rule 1 (p): "},
 		{"regex no key", `[{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","key_regex":"(a)"}]`, "key", "rule 1 (p): "},
-		{"emit reserved", `[{"type":"count","name":"a","emit_fields":{"kind":"x"}}]`, "emit_fields", "rule 1 (a): "},
-		{"emit not object", `[{"type":"count","name":"a","emit_fields":[1]}]`, "emit_fields", "rule 1 (a): "},
-		{"count has within", `[{"type":"count","name":"a","within":"1m"}]`, "unknown field", "rule 1 (a): "},
+		{"emit reserved", `[{"type":"window_burst","name":"a","emit_fields":{"kind":"x"}}]`, "emit_fields", "rule 1 (a): "},
+		{"emit_kind removed", `[{"type":"window_burst","name":"a","emit_kind":"x"}]`, "unknown field", "rule 1 (a): "},
+		{"emit original", `[{"type":"window_burst","name":"a","emit_fields":{"original":1}}]`, "emit_fields", "rule 1 (a): "},
+		{"emit pair block", `[{"type":"window_burst","name":"a","emit_fields":{"pair":1}}]`, "emit_fields", "rule 1 (a): "},
+		{"emit not object", `[{"type":"window_burst","name":"a","emit_fields":[1]}]`, "emit_fields", "rule 1 (a): "},
+		{"count has within", `[{"type":"window_burst","name":"a","within":"1m"}]`, "unknown field", "rule 1 (a): "},
 		{"pair has threshold", `[{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","threshold":3}]`, "unknown field", "rule 1 (p): "},
-		{"unknown field", `[{"type":"count","name":"a","foo":1}]`, "unknown field", "rule 1 (a): "},
+		{"unknown field", `[{"type":"window_burst","name":"a","foo":1}]`, "unknown field", "rule 1 (a): "},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -129,7 +132,7 @@ func TestCheckEmpty(t *testing.T) {
 
 func TestLongest(t *testing.T) {
 	rs, err := loadBytes([]byte(`[
-		{"type":"count","name":"a","window":"5m"},
+		{"type":"window_burst","name":"a","window":"5m"},
 		{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","within":"5s"}
 	]`))
 	if err != nil {
@@ -141,7 +144,7 @@ func TestLongest(t *testing.T) {
 }
 
 func TestLoadMissingFile(t *testing.T) {
-	_, err := Load(filepath.Join(t.TempDir(), "no-such.json"), Options{})
+	_, err := Load(filepath.Join(t.TempDir(), "no-such.json"), nil)
 	if err == nil {
 		t.Fatal("Load of a missing file = nil, want error")
 	}

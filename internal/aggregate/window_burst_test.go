@@ -47,7 +47,7 @@ func burstRules(t *testing.T, extra string) *Rules {
 // count on; the cap test counts everything as one group.
 func rulesWith(t *testing.T, name, extra string, grouped bool) *Rules {
 	t.Helper()
-	body := `{"type":"count","name":"` + name + `","when":"kind=\"f\""`
+	body := `{"type":"window_burst","name":"` + name + `","when":"kind=\"f\""`
 	if !strings.Contains(extra, `"threshold"`) {
 		body += `,"threshold":3`
 	}
@@ -61,7 +61,7 @@ func rulesWith(t *testing.T, name, extra string, grouped bool) *Rules {
 		body += "," + extra
 	}
 	body += "}"
-	rs, err := check([]byte("["+body+"]"), Options{Host: "dc02"})
+	rs, err := check([]byte("[" + body + "]"))
 	if err != nil {
 		t.Fatalf("rules: %v", err)
 	}
@@ -87,6 +87,11 @@ func num(m map[string]any, k string) float64 {
 	return v
 }
 
+func obj(m map[string]any, k string) map[string]any {
+	v, _ := m[k].(map[string]any)
+	return v
+}
+
 func TestCountFiresAtThreshold(t *testing.T) {
 	rs := burstRules(t, "")
 	st := &State{}
@@ -109,32 +114,27 @@ func TestCountFiresAtThreshold(t *testing.T) {
 		t.Fatalf("third derived %d, want 1: %+v", len(out.Derived), out)
 	}
 	m := mustObj(t, out.Derived[0])
-	if str(m, "kind") != "burst" || str(m, "aggregate") != "burst" || str(m, "type") != "count" {
-		t.Fatalf("identity fields: %v", m)
+	if len(m) != 4 || str(m, "kind") != "agg_window_burst_alert" || str(m, "ts") != "2026-12-04T05:02:00.000Z" {
+		t.Fatalf("top level: want only ts, kind, count, original: %v", m)
 	}
-	if num(m, "count") != 3 || num(m, "threshold") != 3 || str(m, "window") != "5m" {
-		t.Fatalf("count fields: count=%v threshold=%v window=%v", m["count"], m["threshold"], m["window"])
+	c := obj(m, "window_burst")
+	if str(c, "rule") != "burst" || num(c, "total") != 3 || num(c, "threshold") != 3 || str(c, "window") != "5m" {
+		t.Fatalf("count block: %v", c)
 	}
-	group, _ := m["group"].(map[string]any)
+	group := obj(c, "group")
 	if str(group, "host") != "a" || len(group) != 1 {
-		t.Fatalf("group = %v", m["group"])
+		t.Fatalf("group = %v", c["group"])
 	}
-	if str(m, "first_ts") != "2026-12-04T05:00:00.000Z" || str(m, "last_ts") != "2026-12-04T05:02:00.000Z" {
-		t.Fatalf("span %v .. %v", m["first_ts"], m["last_ts"])
+	if str(c, "first_ts") != "2026-12-04T05:00:00.000Z" || str(c, "last_ts") != "2026-12-04T05:02:00.000Z" {
+		t.Fatalf("span %v .. %v", c["first_ts"], c["last_ts"])
 	}
-	if str(m, "ts") != "2026-12-04T05:02:00.000Z" {
-		t.Fatalf("ts = %v", m["ts"])
-	}
-	if str(m, "src") != "alert-dispatch" || str(m, "host") != "dc02" {
-		t.Fatalf("src=%v host=%v", m["src"], m["host"])
-	}
-	wantLast := map[string]any{}
-	if err := json.Unmarshal([]byte(third), &wantLast); err != nil {
+	wantOriginal := map[string]any{}
+	if err := json.Unmarshal([]byte(third), &wantOriginal); err != nil {
 		t.Fatal(err)
 	}
-	last, _ := m["last"].(map[string]any)
-	if str(last, "kind") != "f" || str(last, "host") != "a" || str(last, "ts") != "2026-12-04T05:02:00Z" || len(last) != len(wantLast) {
-		t.Fatalf("last = %v, want %v", last, wantLast)
+	original := obj(m, "original")
+	if str(original, "kind") != "f" || str(original, "host") != "a" || str(original, "ts") != "2026-12-04T05:02:00Z" || len(original) != len(wantOriginal) {
+		t.Fatalf("original = %v, want %v", original, wantOriginal)
 	}
 
 	fourth := ev("f", "2026-12-04T05:02:30Z", "host", "a")
@@ -204,12 +204,12 @@ func TestCountRepeatsEachWindow(t *testing.T) {
 		t.Fatalf("ticks with derived: %d\n%v", len(got), got)
 	}
 	m7 := mustObj(t, got[0][len("05:07:00:"):])
-	if num(m7, "count") != 5 || str(m7, "ts") != "2026-12-04T05:07:00.000Z" {
-		t.Fatalf("05:07 count=%v ts=%v", m7["count"], m7["ts"])
+	if num(obj(m7, "window_burst"), "total") != 5 || str(m7, "ts") != "2026-12-04T05:07:00.000Z" {
+		t.Fatalf("05:07 count=%v ts=%v", m7["window_burst"], m7["ts"])
 	}
 	m12 := mustObj(t, got[1][len("05:12:00:"):])
-	if num(m12, "count") != 3 || str(m12, "ts") != "2026-12-04T05:12:00.000Z" {
-		t.Fatalf("05:12 count=%v ts=%v", m12["count"], m12["ts"])
+	if num(obj(m12, "window_burst"), "total") != 3 || str(m12, "ts") != "2026-12-04T05:12:00.000Z" {
+		t.Fatalf("05:12 count=%v ts=%v", m12["window_burst"], m12["ts"])
 	}
 }
 
@@ -302,7 +302,7 @@ func TestCountCaps(t *testing.T) {
 		notes = append(notes, out.Notes...)
 	}
 	raw := st.Rules["burst"]
-	cs := countState{}
+	cs := burstState{}
 	if err := json.Unmarshal(raw, &cs); err != nil {
 		t.Fatalf("state: %v", err)
 	}
@@ -321,7 +321,7 @@ func TestCountCaps(t *testing.T) {
 		ts := base.Add(time.Duration(i) * time.Millisecond).UTC().Format(time.RFC3339Nano)
 		big.Offer(st, ev("f", ts), now)
 	}
-	cs = countState{}
+	cs = burstState{}
 	if err := json.Unmarshal(st.Rules["big"], &cs); err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +339,7 @@ func hostName(i int) string {
 }
 
 func TestDerivedLineIsStable(t *testing.T) {
-	rs, err := check([]byte(`[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":1,"window":"5m","emit_fields":{"level":"critical","b":1}}]`), Options{Host: "dc02"})
+	rs, err := check([]byte(`[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":1,"window":"5m","emit_fields":{"level":"critical","b":1}}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,14 +348,14 @@ func TestDerivedLineIsStable(t *testing.T) {
 	if len(out.Derived) != 1 {
 		t.Fatalf("derived %d", len(out.Derived))
 	}
-	want := `{"ts":"2026-12-04T05:00:00.000Z","src":"alert-dispatch","kind":"burst","host":"dc02","aggregate":"burst","type":"count","count":1,"threshold":1,"window":"5m","group":{},"first_ts":"2026-12-04T05:00:00.000Z","last_ts":"2026-12-04T05:00:00.000Z","last":` + line + `,"b":1,"level":"critical"}`
+	want := `{"ts":"2026-12-04T05:00:00.000Z","kind":"agg_window_burst_alert","window_burst":{"rule":"burst","total":1,"threshold":1,"window":"5m","group":{},"first_ts":"2026-12-04T05:00:00.000Z","last_ts":"2026-12-04T05:00:00.000Z"},"b":1,"level":"critical","original":` + line + `}`
 	if out.Derived[0] != want {
 		t.Fatalf("line mismatch\n got %s\nwant %s", out.Derived[0], want)
 	}
 }
 
 func TestDerivedKeyIsJSON(t *testing.T) {
-	rs, err := check([]byte(`[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":1,"window":"5m","emit_fields":{"a\u0001b":1}}]`), Options{Host: "dc02"})
+	rs, err := check([]byte(`[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":1,"window":"5m","emit_fields":{"a\u0001b":1}}]`))
 	if err != nil {
 		t.Fatal(err)
 	}

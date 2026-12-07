@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"standeside-alert/internal/aggregate"
 )
@@ -18,8 +17,7 @@ func loadAggregates() error {
 	if cfg.aggFile == "" {
 		return nil
 	}
-	host, _ := os.Hostname()
-	rs, err := aggregate.Load(cfg.aggFile, aggregate.Options{Host: host})
+	rs, err := aggregate.Load(cfg.aggFile, cfg.location)
 	if err != nil {
 		return fmt.Errorf("ALERT_AGGREGATES: %v", err)
 	}

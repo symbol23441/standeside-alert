@@ -17,12 +17,12 @@ func countRuleWindow(name, when, window string, threshold int) string {
 		When      string `json:"when"`
 		Window    string `json:"window"`
 		Threshold int    `json:"threshold"`
-	}{"count", name, when, window, threshold})
+	}{"window_burst", name, when, window, threshold})
 	return string(b)
 }
 
 func TestWatermark(t *testing.T) {
-	rs, err := check([]byte("["+countRule("burst", `kind="f"`, 100)+`]`), Options{Host: "h"})
+	rs, err := check([]byte("[" + countRule("burst", `kind="f"`, 100) + `]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestWatermark(t *testing.T) {
 	// the unparseable one all count at 05:00. The 04:00 line counts at its own
 	// time: 05:00 is not yet a full 5m past it, so it is still inside the window.
 	// The future line is not counted at 05:30. Four of the five were counted.
-	var cs countState
+	var cs burstState
 	if err := json.Unmarshal(st.Rules["burst"], &cs); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestWatermark(t *testing.T) {
 }
 
 func TestOfferIgnoresNonObjects(t *testing.T) {
-	rs, err := check([]byte("["+countRule("burst", `kind="f"`, 1)+`]`), Options{Host: "h"})
+	rs, err := check([]byte("[" + countRule("burst", `kind="f"`, 1) + `]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func TestChainFeedsLaterRulesOnly(t *testing.T) {
 	// a's window is 1m, so the burst 3m later finds it empty and fires again while
 	// b's 5m window still holds the first derived alert. No tick is needed, which
 	// matters: a tick advances the watermark and would expire b's count.
-	rules := `[` + countRuleWindow("a", `kind="x"`, "1m", 2) + `,` + countRule("b", `kind="a"`, 2) + `]`
-	rs, err := check([]byte(rules), Options{Host: "h"})
+	rules := `[` + countRuleWindow("a", `kind="x"`, "1m", 2) + `,` + countRule("b", `window_burst.rule="a"`, 2) + `]`
+	rs, err := check([]byte(rules))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestChainFeedsLaterRulesOnly(t *testing.T) {
 	if len(second.Derived) != 1 || len(second.DerivedBy) != 1 || second.DerivedBy[0] != "a" {
 		t.Fatalf("second of first round: %+v", second)
 	}
-	if kindOf(t, second.Derived[0]) != "a" {
+	if kindOf(t, second.Derived[0]) != "agg_window_burst_alert" {
 		t.Fatalf("derived kind %s", kindOf(t, second.Derived[0]))
 	}
 
@@ -147,14 +147,14 @@ func TestChainFeedsLaterRulesOnly(t *testing.T) {
 		}
 	}
 	if len(again.Derived) != 2 || len(again.DerivedBy) != 2 || again.DerivedBy[0] != "a" || again.DerivedBy[1] != "b" {
-		var ba, bb countState
+		var ba, bb burstState
 		json.Unmarshal(st.Rules["a"], &ba)
 		json.Unmarshal(st.Rules["b"], &bb)
 		t.Fatalf("second of second round: by=%v derived=%d\na=%s\nb=%s", again.DerivedBy, len(again.Derived), mustJSON(ba), mustJSON(bb))
 	}
 
-	swapped := `[` + countRule("b", `kind="a"`, 2) + `,` + countRuleWindow("a", `kind="x"`, "1m", 2) + `]`
-	rs, err = check([]byte(swapped), Options{Host: "h"})
+	swapped := `[` + countRule("b", `window_burst.rule="a"`, 2) + `,` + countRuleWindow("a", `kind="x"`, "1m", 2) + `]`
+	rs, err = check([]byte(swapped))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +193,8 @@ func kindOf(t *testing.T, line string) string {
 
 func TestChainDropAbsorbsDerived(t *testing.T) {
 	a := countRuleWindow("a", `kind="x"`, "1m", 2)
-	b := `{"type":"count","name":"b","when":"kind=\"a\"","threshold":2,"window":"5m","original":"drop"}`
-	rs, err := check([]byte("["+a+","+b+"]"), Options{Host: "h"})
+	b := `{"type":"window_burst","name":"b","when":"window_burst.rule=\"a\"","threshold":2,"window":"5m","original":"drop"}`
+	rs, err := check([]byte("[" + a + "," + b + "]"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,14 +220,14 @@ func TestChainDropAbsorbsDerived(t *testing.T) {
 			second = out
 		}
 	}
-	if len(second.Derived) != 1 || second.DerivedBy[0] != "b" || kindOf(t, second.Derived[0]) != "b" {
+	if len(second.Derived) != 1 || second.DerivedBy[0] != "b" || kindOf(t, second.Derived[0]) != "agg_window_burst_alert" {
 		t.Fatalf("absorbed chain: %+v", second)
 	}
 }
 
 func TestPrepareResetsChangedRules(t *testing.T) {
-	body := `[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3}]`
-	rs, err := check([]byte(body), Options{})
+	body := `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3}]`
+	rs, err := check([]byte(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestPrepareResetsChangedRules(t *testing.T) {
 		t.Fatal("same rules did not keep state")
 	}
 
-	changed, err := check([]byte(`[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":5}]`), Options{})
+	changed, err := check([]byte(`[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":5}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestPrepareResetsChangedRules(t *testing.T) {
 
 	// Put state back, then drop the rule from the file.
 	st.Rules["burst"] = kept
-	gone, err := check([]byte(`[{"type":"count","name":"other","threshold":3}]`), Options{})
+	gone, err := check([]byte(`[{"type":"window_burst","name":"other","threshold":3}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestPrepareResetsChangedRules(t *testing.T) {
 		t.Fatalf("garbage notes %v", notes)
 	}
 
-	two, err := check([]byte(`[{"type":"count","name":"a","threshold":3},{"type":"count","name":"b","threshold":3}]`), Options{})
+	two, err := check([]byte(`[{"type":"window_burst","name":"a","threshold":3},{"type":"window_burst","name":"b","threshold":3}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestPrepareResetsChangedRules(t *testing.T) {
 	for k, v := range st.Rules {
 		before[k] = string(v)
 	}
-	swapped, err := check([]byte(`[{"type":"count","name":"b","threshold":3},{"type":"count","name":"a","threshold":3}]`), Options{})
+	swapped, err := check([]byte(`[{"type":"window_burst","name":"b","threshold":3},{"type":"window_burst","name":"a","threshold":3}]`))
 	if err != nil {
 		t.Fatal(err)
 	}

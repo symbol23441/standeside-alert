@@ -121,10 +121,12 @@ func (rs *Rules) offerFrom(st *State, p pending, queue *[]pending, out Out) Out 
 
 func (rs *Rules) offerRule(r *rule, raw json.RawMessage, a alert, wm int64) (json.RawMessage, bool, []string, []string) {
 	switch r.typ {
-	case "count":
-		return r.offerCount(raw, a, wm, rs.opts.Host)
+	case "window_burst":
+		return r.offerBurst(raw, a, wm)
+	case "window_count":
+		return r.offerTally(raw, a, rs.loc)
 	case "pair":
-		return r.offerPair(raw, a, wm, rs.opts.Host)
+		return r.offerPair(raw, a, wm)
 	default:
 		return raw, false, nil, nil
 	}
@@ -132,10 +134,12 @@ func (rs *Rules) offerRule(r *rule, raw json.RawMessage, a alert, wm int64) (jso
 
 func (rs *Rules) tickRule(r *rule, st *State) (json.RawMessage, []string, []string) {
 	switch r.typ {
-	case "count":
-		return r.tickCount(st.Rules[r.name], st.Watermark, rs.opts.Host)
+	case "window_burst":
+		return r.tickBurst(st.Rules[r.name], st.Watermark)
+	case "window_count":
+		return r.tickTally(st.Rules[r.name], st.Watermark)
 	case "pair":
-		return r.tickPair(st.Rules[r.name], st.Watermark, rs.opts.Host)
+		return r.tickPair(st.Rules[r.name], st.Watermark)
 	default:
 		return st.Rules[r.name], nil, nil
 	}

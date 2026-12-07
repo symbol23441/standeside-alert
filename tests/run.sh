@@ -207,15 +207,15 @@ cmp -s "$T/.alert-dispatch.state" "$T/state.before" || fail "cursor moved on a m
 #     Its own alerts file and cursor: case 18 leaves a line unsent on purpose.
 A="$T/agg"; mkdir -p "$A"
 AGGS="$A/aggregates.json"
-echo '[{"type":"count","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]' > "$AGGS"
+echo '[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3,"original":"drop"}]' > "$AGGS"
 ALERTS_FILE="$A/alerts.ndjson" ALERT_STATE_FILE="$A/state" ALERT_SENT_LOG="$A/sent.log" alert_emit '{"ts":"2026-12-04T05:00:00Z","kind":"f","n":1}'
 ALERTS_FILE="$A/alerts.ndjson" alert_emit '{"ts":"2026-12-04T05:01:00Z","kind":"f","n":2}'
 ALERTS_FILE="$A/alerts.ndjson" alert_emit '{"ts":"2026-12-04T05:02:00Z","kind":"f","n":3}'
 ALERT_AGGREGATES="$AGGS" ALERTS_FILE="$A/alerts.ndjson" ALERT_STATE_FILE="$A/state" ALERT_SENT_LOG="$A/sent.log" "$D" 2>/dev/null || fail "run with aggregates"
 [ "$(wc -l < "$A/sent.log")" -eq 1 ] || fail "count did not add exactly one line"
 last=$(tail -1 "$A/sent.log")
-printf '%s' "$last" | grep -q -F "$(printf '%s' '"kind":"burst"')" || fail "derived alert has no kind burst"
-printf '%s' "$last" | grep -q -F "$(printf '%s' '"count":3')" || fail "derived alert has no count 3"
+printf '%s' "$last" | grep -q -F "$(printf '%s' '"kind":"agg_window_burst_alert"')" || fail "derived alert has no kind agg_window_burst_alert"
+printf '%s' "$last" | grep -q -F "$(printf '%s' '"total":3')" || fail "derived alert has no total 3"
 
 # 20. without ALERT_AGGREGATES the state file carries no aggregate key
 ALERTS_FILE="$A/alerts.ndjson" alert_emit '{"kind":"f","n":4}'

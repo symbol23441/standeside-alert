@@ -159,7 +159,7 @@ action: render
 
 ### 1.6 聚合
 
-`ALERT_AGGREGATES` 指向一个 JSON 文件时，发送方在规则之前先做一步聚合：把一段时间内的同类告警计数，或把一条"开始"和一条"结束"配成对，条件成立时产出一条派生告警。未设置等于没有这一步，告警照原样进入规则和渠道。派生告警不写回告警文件，像普通告警一样经过规则和渠道：过滤、渲染、分流都生效，电话渠道拿到它的 JSON；没有规则命中它时，按这一行 JSON 原样发出。
+`ALERT_AGGREGATES` 指向一个 JSON 文件时，发送方在规则之前先做一步聚合：同类告警在一个窗口内超过阈值时报一条（`window_burst`），每隔一段时间汇报一次这段时间发生了多少条（`window_count`），或把一条"开始"和一条"结束"配成对（`pair`）；条件成立时产出一条派生告警。未设置等于没有这一步，告警照原样进入规则和渠道。派生告警不写回告警文件，像普通告警一样经过规则和渠道：过滤、渲染、分流都生效，电话渠道拿到它的 JSON；没有规则命中它时，按这一行 JSON 原样发出。
 
 ```sh
 ALERT_AGGREGATES=/etc/alert/aggregates.json
@@ -171,13 +171,12 @@ ALERT_AGGREGATES=/etc/alert/aggregates.json
 
 | 字段 | 必填 | 默认 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `type` | 是 | | `"count"` 或 `"pair"` |
+| `type` | 是 | | `"window_burst"`（窗口内超限）、`"window_count"`（定期计数）或 `"pair"`（配对） |
 | `name` | 是 | | 规则名，文件内唯一，只含字母、数字、`_`、`-`；状态按它保存 |
 | `original` | 否 | `"keep"` | `"keep"` 原告警照常发送；`"drop"` 原告警不发给人，任何渠道都收不到 |
-| `emit_kind` | 否 | 同 `name` | 派生告警的 `kind` |
-| `emit_fields` | 否 | 无 | 一个 JSON 对象，合并进派生告警的顶层（如 `{"level":"critical","phone_call":true}`）；不能覆盖派生告警的固定字段 |
+| `emit_fields` | 否 | 无 | 一个 JSON 对象，合并进派生告警的顶层（如 `{"level":"critical","phone_call":true}`）；不能用 `ts`、`kind`、`window_burst`、`window_count`、`pair`、`original` |
 
-`count` 的字段：
+`window_burst` 的字段：
 
 | 字段 | 必填 | 默认 | 说明 |
 | ---- | ---- | ---- | ---- |
@@ -186,6 +185,15 @@ ALERT_AGGREGATES=/etc/alert/aggregates.json
 | `window` | 否 | `"5m"` | 窗口长度 |
 | `threshold` | 否 | `3` | 窗口内达到这个数量时产出 |
 | `repeat` | 否 | `true` | `true`：超过阈值期间每个窗口再产出一次；`false`：只在越过阈值时产出一次 |
+
+`window_count` 的字段：
+
+| 字段 | 必填 | 默认 | 说明 |
+| ---- | ---- | ---- | ---- |
+| `when` | 否 | 空（匹配所有） | 计入哪些告警 |
+| `by` | 否 | 无（全部算一组） | 分组字段列表，每个分组各产出一条 |
+| `every` | 否 | `"1h"` | 时段长度，至少 `"1m"`。时段按 `ALERT_TZ` 的时区对齐：`"1h"` 是每个整点，`"24h"` 是每天零点；没设 `ALERT_TZ` 按 UTC |
+| `threshold` | 否 | `1` | 时段内至少有这么多条才产出；默认 1，即一条都没有的时段不产出 |
 
 `pair` 的字段：
 
@@ -203,7 +211,7 @@ ALERT_AGGREGATES=/etc/alert/aggregates.json
 
 ```json
 [
-  {"type": "count", "name": "rest_failed_burst",
+  {"type": "window_burst", "name": "rest_failed_burst",
    "when": "kind=\"rest_request_failed\", failure=\"SENT_UNKNOWN\"",
    "by": ["host", "origin"], "window": "5m", "threshold": 3, "original": "drop"},
 
@@ -211,44 +219,73 @@ ALERT_AGGREGATES=/etc/alert/aggregates.json
    "open": "kind=\"ws_closed\"", "close": "kind=\"ws_reconnected\"",
    "key": "conn", "key_regex": "^(.*)#\\d+$", "within": "5s", "original": "drop"},
 
-  {"type": "count", "name": "ws_flapping",
+  {"type": "window_burst", "name": "ws_flapping",
    "when": "kind=\"ws_closed\"", "by": ["host"], "window": "5m", "threshold": 10},
 
-  {"type": "count", "name": "ws_down_many",
-   "when": "kind=\"ws_down\"", "window": "5m", "threshold": 3,
+  {"type": "window_count", "name": "rest_failed_hourly",
+   "when": "kind=\"rest_request_failed\"", "by": ["host"], "every": "1h"},
+
+  {"type": "window_burst", "name": "ws_down_many",
+   "when": "pair.rule=\"ws_down\"", "window": "5m", "threshold": 3,
    "emit_fields": {"level": "critical", "phone_call": true}}
 ]
 ```
 
-计数产出的派生告警：
+派生告警的顶层只有固定的几块，发送方不替你填 `host`、`src` 这类业务字段：
+
+| 字段 | 内容 |
+| ---- | ---- |
+| `ts` | 条件成立的时刻 |
+| `kind` | 固定，由规则类型决定：`agg_window_burst_alert`、`agg_window_count_alert`、`agg_pair_alert` |
+| `window_burst`、`window_count` 或 `pair` | 聚合信息，键名就是规则的 `type`，见下 |
+| `emit_fields` 的各个键 | 配置里写的常量 |
+| `original` | 原告警的完整对象：`window_burst`、`window_count` 是最后计入的那条，配对是"开始"那条 |
+
+`window_burst` 块：`rule`（规则名）、`total`（窗口内条数）、`threshold`、`window`（配置原字符串）、`group`（`by` 字段的取值）、`first_ts`、`last_ts`。
+
+`window_count` 块：`rule`、`total`（这个时段的条数）、`threshold`、`every`（配置原字符串）、`group`、`period_start`、`period_end`（时段的起止）、`first_ts`、`last_ts`（时段内第一条和最后一条的时间）。派生告警的 `ts` 是时段结束的时刻。
+
+`pair` 块：`rule`、`key`（配对键）、`open_ts`（"开始"告警的时间）、`within`（配置原字符串）、`waited`（已等待时长，截到秒）、`reminder`（第几次重复提醒，首次为 0）。
+
+`kind` 是固定的，派生告警永远不会和写入方写的告警同名；要区分是哪条规则产出的，用块里的 `rule`：后处理规则、电话匹配、后面的聚合规则都写 `pair.rule="ws_down"`、`window_burst.rule="rest_failed_burst"`，匹配所有配对产出写 `kind="agg_pair_alert"`。`emit_fields` 不能用 `ts`、`kind`、`window_burst`、`window_count`、`pair`、`original` 这六个名字。原告警里的值用嵌套路径取：模板写 `${original.host}`、`${window_burst.total}`，匹配器写 `original.level="critical"`。串联时 `original` 本身是上一条规则的派生告警，最初的告警在 `original.original` 里。
+
+`window_burst` 产出的派生告警：
 
 ```json
-{"ts": "2026-12-04T05:02:00.000Z", "src": "alert-dispatch", "kind": "rest_failed_burst", "host": "dc02",
- "aggregate": "rest_failed_burst", "type": "count",
- "count": 3, "threshold": 3, "window": "5m",
- "group": {"host": "dc02", "origin": "fapi.binance.com:443"},
- "first_ts": "2026-12-04T05:00:00.000Z", "last_ts": "2026-12-04T05:02:00.000Z",
- "last": {"ts": "2026-12-04T05:02:00Z", "kind": "rest_request_failed"}}
+{"ts": "2026-12-04T05:02:00.000Z", "kind": "agg_window_burst_alert",
+ "window_burst": {"rule": "rest_failed_burst", "total": 3, "threshold": 3, "window": "5m",
+           "group": {"host": "dc02", "origin": "fapi.binance.com:443"},
+           "first_ts": "2026-12-04T05:00:00.000Z", "last_ts": "2026-12-04T05:02:00.000Z"},
+ "original": {"ts": "2026-12-04T05:02:00Z", "src": "collector", "kind": "rest_request_failed", "host": "dc02", ...}}
 ```
 
-配对产出的派生告警：
+`window_count` 产出的派生告警（08:00 到 09:00 这一小时 dc02 失败了 17 次，09:00 之后的那一轮发出）：
 
 ```json
-{"ts": "2026-12-03T07:26:56.705Z", "src": "alert-dispatch", "kind": "ws_down", "host": "dc02",
- "aggregate": "ws_down", "type": "pair",
- "key": "binance-linear-trade-dc02-00",
- "open_ts": "2026-12-03T07:26:51.705Z", "within": "5s", "waited": "1m4s", "reminder": 0,
- "open": {"ts": "2026-12-03T07:26:51.705Z", "kind": "ws_closed"}}
+{"ts": "2026-12-04T09:00:00.000Z", "kind": "agg_window_count_alert",
+ "window_count": {"rule": "rest_failed_hourly", "total": 17, "threshold": 1, "every": "1h",
+                  "group": {"host": "dc02"},
+                  "period_start": "2026-12-04T08:00:00.000Z", "period_end": "2026-12-04T09:00:00.000Z",
+                  "first_ts": "2026-12-04T08:03:11.000Z", "last_ts": "2026-12-04T08:57:40.000Z"},
+ "original": {"ts": "2026-12-04T08:57:40Z", "src": "collector", "kind": "rest_request_failed", "host": "dc02", ...}}
 ```
 
-`src` 恒为 `"alert-dispatch"`。`window`、`within` 写的是配置里的原字符串；`waited` 是等待时长截到秒。`reminder` 是第几次重复提醒，首次为 0。
+配对产出的派生告警（配了 `emit_fields: {"phone_call": true}`）：
+
+```json
+{"ts": "2026-12-03T07:26:56.705Z", "kind": "agg_pair_alert",
+ "pair": {"rule": "ws_down", "key": "binance-linear-trade-dc02-00",
+          "open_ts": "2026-12-03T07:26:51.705Z", "within": "5s", "waited": "1m4s", "reminder": 0},
+ "phone_call": true,
+ "original": {"ts": "2026-12-03T07:26:51.705Z", "src": "collector", "kind": "ws_closed", "host": "dc02", ...}}
+```
 
 两点和直觉不一样的地方：
 
 - **时限精度是一分钟。** 发送方由定时器每分钟跑一轮，所有"到时间了吗"的判断都在一轮结束时做。`within: "5s"` 不是真的等 5 秒，而是"断连出现的那一轮结束时若已过 5 秒、且还没看到重连，就产出"。
 - **水位。** 聚合记一个只前进不后退的水位，表示"已经处理到什么时刻"。告警文件本轮读到了末尾，水位才前进到当前时刻；因为 `ALERT_BATCH_MAX` 还有行没读时，水位停在最后读到的那一行。所以积压里"断连在这一轮、重连在还没读到的下一行"不会被误报成超时。没有 `ts`、`ts` 解析不了或比当前时刻还晚的行不采信，取当前水位。
 
-规则按文件顺序生效，一条的产出只交给排在它后面的聚合规则，所以"5 分钟内 3 条断连未恢复"可以写成：先配对出 `ws_down`，再对 `ws_down` 计数。发送方自己的 `dispatch_failing` 告警和解析失败的行不经过聚合。聚合执行出错时记日志、清空聚合状态，原告警照常发出。
+规则按文件顺序生效，一条的产出只交给排在它后面的聚合规则，所以"5 分钟内 3 条断连未恢复"可以写成：先配对出 `ws_down`，再用 `when: pair.rule="ws_down"` 的 `window_burst` 对它计数。发送方自己的 `dispatch_failing` 告警和解析失败的行不经过聚合。聚合执行出错时记日志、清空聚合状态，原告警照常发出。
 
 #### 上线前验证
 
@@ -259,7 +296,7 @@ ALERT_AGGREGATES=/etc/alert/aggregates.json
 [2026-12-03T07:26:52.155Z] line 2: dropped by ws_down
 [2026-12-03T07:30:00.000Z] line 3: dropped by ws_down
 [2026-12-03T07:30:05.000Z] derived by ws_down (at run 2026-12-03T07:31:00.000Z)
-  {"ts":"2026-12-03T07:30:05.000Z","src":"alert-dispatch","kind":"ws_down", ...}
+  {"ts":"2026-12-03T07:30:05.000Z","kind":"agg_pair_alert","pair":{"rule":"ws_down",...},"original":{...}}
 ```
 
 前两行是同一条连接先断后连，隔了不到一秒，都在同一分钟里，所以只被吸收、没有派生告警；第三条断了没有重连，跨过了整分钟，才在 `07:31` 那一轮产出。

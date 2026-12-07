@@ -28,7 +28,7 @@ type pairRecord struct {
 // offerPair matches close before open, so an alert that fits both is a close.
 // A close deletes the record for its key; an open creates one when the key has
 // none. Neither produces a derived alert — that waits for the tick.
-func (r *rule) offerPair(raw json.RawMessage, a alert, wm int64, host string) (json.RawMessage, bool, []string, []string) {
+func (r *rule) offerPair(raw json.RawMessage, a alert, wm int64) (json.RawMessage, bool, []string, []string) {
 	if r.close.Match(a.fields) {
 		key, ok := r.pairKey(a.fields)
 		if !ok {
@@ -60,7 +60,7 @@ func (r *rule) offerPair(raw json.RawMessage, a alert, wm int64, host string) (j
 // tickPair walks the open records in (At, key) order. A record that has already
 // fired and waited maxWait is dropped; one that has just passed within fires
 // once; one that is due for a reminder fires again.
-func (r *rule) tickPair(raw json.RawMessage, wm int64, host string) (json.RawMessage, []string, []string) {
+func (r *rule) tickPair(raw json.RawMessage, wm int64) (json.RawMessage, []string, []string) {
 	ps := decodePair(raw, r)
 	if len(ps.Open) == 0 {
 		return encodePair(ps), nil, nil
@@ -92,32 +92,32 @@ func (r *rule) tickPair(raw json.RawMessage, wm int64, host string) (json.RawMes
 		}
 		if rec.FiredAt == 0 && wm >= rec.At+within {
 			at := rec.At + within
-			derived = append(derived, r.pairAlert(rec, it.key, at, wm, host))
+			derived = append(derived, r.pairAlert(rec, it.key, at, wm))
 			rec.FiredAt = at
 			rec.LastEmit = wm
 			continue
 		}
 		if rec.FiredAt != 0 && repeat > 0 && wm-rec.LastEmit >= repeat {
 			rec.Reminder++
-			derived = append(derived, r.pairAlert(rec, it.key, wm, wm, host))
+			derived = append(derived, r.pairAlert(rec, it.key, wm, wm))
 			rec.LastEmit = wm
 		}
 	}
 	return encodePair(ps), derived, notes
 }
 
-func (r *rule) pairAlert(rec *pairRecord, key string, at, wm int64, host string) string {
+func (r *rule) pairAlert(rec *pairRecord, key string, at, wm int64) string {
 	waited := time.Duration(wm-rec.At) * time.Millisecond
 	waited -= waited % time.Second
-	extra := []field{
+	block := []field{
+		{"rule", jsonString(r.name)},
 		{"key", jsonString(key)},
 		{"open_ts", jsonString(formatTime(rec.At))},
 		{"within", jsonString(r.withinStr)},
 		{"waited", jsonString(waited.String())},
 		{"reminder", jsonInt(rec.Reminder)},
-		{"open", rec.Alert},
 	}
-	return r.build(at, host, extra)
+	return r.build(at, block, rec.Alert)
 }
 
 // pairKey is the key an alert pairs on. With no key configured it is "". With

@@ -52,8 +52,17 @@ func (rs *Rules) Prepare(st *State) []string {
 // stateUnusable reports whether raw cannot be kept for r, and the note to log.
 func stateUnusable(r *rule, raw json.RawMessage) (string, bool) {
 	switch r.typ {
-	case "count":
-		var cs countState
+	case "window_count":
+		var ts tallyState
+		if err := json.Unmarshal(raw, &ts); err != nil {
+			return r.name + ": state unreadable, reset", true
+		}
+		if ts.Def != r.def {
+			return r.name + ": definition changed, state reset", true
+		}
+		return "", false
+	case "window_burst":
+		var cs burstState
 		if err := json.Unmarshal(raw, &cs); err != nil {
 			return r.name + ": state unreadable, reset", true
 		}
