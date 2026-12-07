@@ -6,8 +6,8 @@
 #
 # Uses sudo only when /var/log/alerts or linger is not yet right (install.md step 2).
 # Running as root works but only warns: a normal deploy user is recommended.
-# Never overwrites deploy/alert-dispatch.env once it exists; only adds ALERT_RULES to it
-# when the file has no ALERT_RULES line, pointing at deploy/rules.json.
+# The configuration lives in deploy/config/ (alert-dispatch.env, rules.json,
+# aggregates.json, templates/); nothing in it is overwritten once it exists.
 # SELFTEST=1 additionally appends a selftest alert and checks it is sent.
 set -eu
 P=$HOME/standeside-alert
@@ -15,8 +15,9 @@ ALERT_DIR=/var/log/alerts
 ALERTS=$ALERT_DIR/alerts.ndjson
 STATE=$ALERT_DIR/.alert-dispatch.state
 UNITS=$HOME/.config/systemd/user
-ENV=$P/deploy/alert-dispatch.env
-RULES=$P/deploy/rules.json
+CONF=$P/deploy/config
+ENV=$CONF/alert-dispatch.env
+RULES=$CONF/rules.json
 EXPECT=${1:-}
 ME=$(id -un)
 
@@ -72,25 +73,23 @@ have=$("$P/bin/alert" --version)
 case $have in "alert ${EXPECT:+$EXPECT }"*) ok "$have" ;; *) die "alert CLI is '$have', expected $EXPECT" ;; esac
 
 step "configuration"
+# Before deploy/config/ existed these files sat in deploy/ itself. Creating a fresh
+# configuration next to them would silently drop the channels, so stop instead.
+if [ ! -e "$ENV" ] && [ -e "$P/deploy/alert-dispatch.env" ]; then
+  die "configuration is still in deploy/: move alert-dispatch.env, rules.json and templates/ into $CONF, drop the ALERT_RULES line from alert-dispatch.env, then run this again"
+fi
+mkdir -p "$CONF/templates"
+chmod 0700 "$CONF"
 if [ -e "$ENV" ]; then ok "alert-dispatch.env exists, left as is"; else
   install -m 0600 "$P/deploy/alert-dispatch.env.example" "$ENV"
   did "alert-dispatch.env created from the template"
 fi
 chmod 0600 "$ENV"
-# The dispatcher and --web read rules from ALERT_RULES. An env file without the line gets
-# one, as an absolute path: systemd's EnvironmentFile expands neither ~ nor $HOME.
-# A line that is there, even empty, is the person's choice and is left alone.
-if grep -q '^ALERT_RULES=' "$ENV"; then ok "ALERT_RULES set in alert-dispatch.env"; else
-  printf '\n# Added by deploy/setup.sh; templates live in deploy/templates next to it\nALERT_RULES=%s\n' "$RULES" >> "$ENV"
-  did "ALERT_RULES=$RULES added to alert-dispatch.env"
-fi
-# A rules file that does not exist stops the dispatcher, so the default one starts empty.
-if [ "$(sed -n 's/^ALERT_RULES=//p' "$ENV" | tail -1)" = "$RULES" ]; then
-  mkdir -p "$P/deploy/templates"
-  if [ -e "$RULES" ]; then ok "rules.json exists, left as is"; else
-    echo '[]' > "$RULES"
-    did "rules.json created with no rules (alerts go out as written)"
-  fi
+# The unit sets ALERT_CONFIG_DIR, so the dispatcher finds rules.json and aggregates.json
+# here without a path in the env file. No rules.json means alerts go out as written.
+if [ -e "$RULES" ]; then ok "rules.json exists, left as is"; else
+  echo '[]' > "$RULES"
+  did "rules.json created with no rules (alerts go out as written)"
 fi
 ch=$(sed -n 's/^ALERT_CHANNEL=//p' "$ENV" | tail -1)
 if [ -n "$ch" ]; then ok "channel: $ch"; else

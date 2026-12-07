@@ -6,8 +6,11 @@ Description=Forward new alert lines to the notification channel
 [Service]
 Type=oneshot
 Environment=ALERTS_FILE=/var/log/alerts/alerts.ndjson
-# Values in this file override the Environment= line above.
-EnvironmentFile=-%h/standeside-alert/deploy/alert-dispatch.env
+# The whole configuration is this one directory: alert-dispatch.env, rules.json,
+# aggregates.json and templates/. Copy it to move a deployment.
+Environment=ALERT_CONFIG_DIR=%h/standeside-alert/deploy/config
+# Values in this file override the Environment= lines above.
+EnvironmentFile=-%h/standeside-alert/deploy/config/alert-dispatch.env
 # Static binary from the release package (deploy/install.md); no runtime needed.
 # Lock lives in the alert directory so manual runs serialize with the timer.
 ExecStart=/usr/bin/flock -n /var/log/alerts/.alert-dispatch.lock %h/standeside-alert/bin/alert-dispatch

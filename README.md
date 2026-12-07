@@ -89,9 +89,12 @@ sh deploy/push.sh <user>@<host>
 
 | 内容 | 文件 |
 | ---- | ---- |
-| 渠道和其他变量 | `~/standeside-alert/deploy/alert-dispatch.env` |
-| 规则 | `~/standeside-alert/deploy/rules.json` |
-| 模板 | `~/standeside-alert/deploy/templates/` |
+| 渠道和其他变量 | `~/standeside-alert/deploy/config/alert-dispatch.env` |
+| 规则 | `~/standeside-alert/deploy/config/rules.json` |
+| 模板 | `~/standeside-alert/deploy/config/templates/` |
+| 聚合规则 | `~/standeside-alert/deploy/config/aggregates.json` |
+
+全部配置都在 `deploy/config/` 这一个目录里，迁移部署时拷走它即可。
 
 ### 用配置网页（推荐）
 
@@ -99,7 +102,7 @@ sh deploy/push.sh <user>@<host>
 
 ```sh
 ssh -t -L 8099:127.0.0.1:8099 <user>@<host> \
-  'ALERT_ENV_FILE=$HOME/standeside-alert/deploy/alert-dispatch.env exec $HOME/standeside-alert/bin/alert-dispatch --web'
+  'ALERT_CONFIG_DIR=$HOME/standeside-alert/deploy/config exec $HOME/standeside-alert/bin/alert-dispatch --web'
 ```
 
 - **渠道**：新增渠道、填写变量、发一条测试消息确认能收到。

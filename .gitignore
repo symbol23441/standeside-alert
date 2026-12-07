@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
+deploy/config/
 deploy/alert-dispatch.env
 deploy/rules.json
 deploy/templates/

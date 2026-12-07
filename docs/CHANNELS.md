@@ -8,7 +8,7 @@
 
 ### 1.1 配置写在哪
 
-服务器上的 `~/standeside-alert/deploy/alert-dispatch.env`。第一次部署时由模板 `deploy/alert-dispatch.env.example` 生成，之后部署不会覆盖它。
+服务器上的 `~/standeside-alert/deploy/config/alert-dispatch.env`。第一次部署时由模板 `deploy/alert-dispatch.env.example` 生成，之后部署不会覆盖它。
 
 - 权限保持 `600`：里面有凭据。
 - 这是 systemd 的 `EnvironmentFile`：`#` 只有在行首才是注释。不要在值的后面写注释，否则注释会成为值的一部分。
@@ -52,7 +52,7 @@ ALERT_FEISHU_WEBHOOK_3=https://open.feishu.cn/open-apis/bot/v2/hook/数据库群
 `--test` 读的是当前 shell 的环境变量，不会自动读 `alert-dispatch.env`。要用配置文件里的值来测：
 
 ```sh
-set -a; . ~/standeside-alert/deploy/alert-dispatch.env; set +a
+set -a; . ~/standeside-alert/deploy/config/alert-dispatch.env; set +a
 ~/standeside-alert/bin/alert-dispatch --test "配置测试"
 ```
 
@@ -137,7 +137,8 @@ ALERT_RULES=/etc/alert/rules.json
   保存模板时先检查模板能解析，占位符写错就不落盘并显示原因。保存规则时用发送方启动时的同一套校验（匹配器、动作、模板都在）；不通过就不落盘，页面显示校验原文。两者都是先在同目录写临时文件再改名。规则文件在第一次保存成功时才创建，写成缩进的 JSON，末尾有一个换行。模板名以字母或数字开头，其余只含字母、数字、`.`、`_`、`-`，最长 64 个字符，不能带路径分隔符，所以写不到模板目录之外。删除一个仍被规则引用的模板会被拒绝，并指出是哪些规则（从 1 数），刚在页面上保存的规则也算。模板目录在第一次保存模板时才创建，位于规则文件同目录的 `templates/`。按 Ctrl-C 或收到 SIGTERM 即退出。
   监听回环地址（`127.0.0.1`、`::1`、`localhost`）时，页面只给本机用：请求的 Host 不是 `localhost` 或回环 IP 会被拒绝，不需要令牌。在自己的机器上通过 SSH 端口转发访问：`ssh -L 8099:127.0.0.1:8099 user@server`，然后打开 `http://127.0.0.1:8099`。
   监听其他地址时必须设置 `ALERT_WEB_TOKEN`，否则启动报错退出。这包括 `0.0.0.0`、`::`、`localhost` 以外的主机名，以及没写主机的 `:端口`——`:端口` 会绑到所有网卡。这种监听不检查 Host。页面本身可以不带令牌打开，打开后提示输入令牌，记在浏览器的 localStorage 里，之后每个接口请求都在 `X-Alert-Token` 头里带上；缺失或错误返回 401。启动日志会提示渠道密钥可通过网页读取。
-  设置了 `ALERT_ENV_FILE`（指向一份 systemd EnvironmentFile）时，`--web` 还会从该文件读取 `ALERT_RULES`、`ALERT_TZ`、`ALERT_MAX_MSG_BYTES`、`ALERT_WEB_LISTEN`、`ALERT_WEB_TOKEN`。文件不存在或读不了时启动报错。进程环境里已经有值的同名变量优先；发送方的正常运行、`--preview` 和 `--test` 不读这个文件。
+  配置目录由 `ALERT_CONFIG_DIR` 指定（部署后是 `~/standeside-alert/deploy/config`，systemd 单元已设好）：里面的 `rules.json`、`aggregates.json` 存在就自动使用，不用在 env 里写路径；`--web` 还把里面的 `alert-dispatch.env` 当作 `ALERT_ENV_FILE`。`ALERT_RULES`、`ALERT_AGGREGATES`、`ALERT_ENV_FILE` 显式设置时优先。
+  有 `ALERT_ENV_FILE`（一份 systemd EnvironmentFile）时，`--web` 还会从该文件读取 `ALERT_RULES`、`ALERT_AGGREGATES`、`ALERT_TZ`、`ALERT_MAX_MSG_BYTES`、`ALERT_WEB_LISTEN`、`ALERT_WEB_TOKEN`。文件不存在或读不了时启动报错。进程环境里已经有值的同名变量优先；发送方的正常运行、`--preview` 和 `--test` 不读这个文件。
 
    **在网页上配置渠道。** 同样是这个文件时，页面最上方出现渠道区。区里只列已启用的渠道（即 `ALERT_CHANNEL` 里的），每行显示编号（旧写法显示“未编号”）、是否缺必填项、被哪些规则使用，带“发测试消息”“编辑”“删除”。点“新增渠道”，先按组（本地、群机器人、手机推送、电话、通用）选渠道方式，同一种可以加多个，自动取下一个编号，再填它的变量；“编辑”打开同样的表单。表单只列这个渠道用到的变量：名字、说明、当前值；与其他已启用渠道共用的变量标 `*`。密钥以密码框显示，点一下可以看。必填却空着的会标出来。点“保存”即写回文件，只写改过的变量和渠道列表，注释、空行、顺序和文件里其他变量保持原样；值为空等于删掉这一变量。保存前会按发送方的同一套规则检查渠道名和电话的匹配条件，不通过就不写文件并说明原因。下一轮发送（一分钟内）即生效，不用重启。
 
@@ -159,7 +160,7 @@ action: render
 
 ### 1.6 聚合
 
-`ALERT_AGGREGATES` 指向一个 JSON 文件时，发送方在规则之前先做一步聚合：同类告警在一个窗口内超过阈值时报一条（`window_burst`），每隔一段时间汇报一次这段时间发生了多少条（`window_count`），或把一条"开始"和一条"结束"配成对（`pair`）；条件成立时产出一条派生告警。未设置等于没有这一步，告警照原样进入规则和渠道。派生告警不写回告警文件，像普通告警一样经过规则和渠道：过滤、渲染、分流都生效，电话渠道拿到它的 JSON；没有规则命中它时，按这一行 JSON 原样发出。
+配置目录里有 `aggregates.json`（或 `ALERT_AGGREGATES` 指向一个 JSON 文件）时，发送方在规则之前先做一步聚合：同类告警在一个窗口内超过阈值时报一条（`window_burst`），每隔一段时间汇报一次这段时间发生了多少条（`window_count`），或把一条"开始"和一条"结束"配成对（`pair`）；条件成立时产出一条派生告警。未设置等于没有这一步，告警照原样进入规则和渠道。派生告警不写回告警文件，像普通告警一样经过规则和渠道：过滤、渲染、分流都生效，电话渠道拿到它的 JSON；没有规则命中它时，按这一行 JSON 原样发出。
 
 ```sh
 ALERT_AGGREGATES=/etc/alert/aggregates.json

@@ -86,10 +86,46 @@ func loadConfig() {
 // own run, --preview and --test never read that file.
 var webEnvKeys = []string{
 	"ALERT_RULES",
+	"ALERT_AGGREGATES",
 	"ALERT_TZ",
 	"ALERT_MAX_MSG_BYTES",
 	"ALERT_WEB_LISTEN",
 	"ALERT_WEB_TOKEN",
+}
+
+// Names of the files in ALERT_CONFIG_DIR.
+const (
+	configEnvName  = "alert-dispatch.env"
+	configRules    = "rules.json"
+	configAggs     = "aggregates.json"
+	configDirKey   = "ALERT_CONFIG_DIR"
+	configEnvKey   = "ALERT_ENV_FILE"
+	configRulesKey = "ALERT_RULES"
+	configAggsKey  = "ALERT_AGGREGATES"
+)
+
+// applyConfigDir fills in the paths ALERT_CONFIG_DIR implies: the directory
+// holds the env file, rules.json (with templates/ next to it) and
+// aggregates.json, so a deployment's whole configuration is one directory that
+// names no absolute path. A variable that is already set wins, and a file that
+// is not there leaves its variable unset: no rules, no aggregation. keys says
+// which variables to fill, because --web must read the env file before the
+// rest is decided.
+func applyConfigDir(keys ...string) {
+	dir := os.Getenv(configDirKey)
+	if dir == "" {
+		return
+	}
+	names := map[string]string{configEnvKey: configEnvName, configRulesKey: configRules, configAggsKey: configAggs}
+	for _, key := range keys {
+		if os.Getenv(key) != "" {
+			continue
+		}
+		path := filepath.Join(dir, names[key])
+		if _, err := os.Stat(path); err == nil {
+			os.Setenv(key, path)
+		}
+	}
 }
 
 // applyWebEnvFile copies those variables out of the systemd EnvironmentFile named
@@ -197,6 +233,10 @@ func main() {
 		return
 	}
 	channel.Version = version
+	// --web reads its env file first, so it fills these in further down.
+	if len(os.Args) < 2 || os.Args[1] != "--web" {
+		applyConfigDir(configRulesKey, configAggsKey)
+	}
 	loadConfig()
 	if len(os.Args) > 1 && os.Args[1] == "--test" {
 		os.Exit(sendTest(strings.Join(os.Args[2:], " ")))
@@ -208,10 +248,12 @@ func main() {
 		os.Exit(replayMain(os.Args[2:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--web" {
+		applyConfigDir(configEnvKey)
 		if err := applyWebEnvFile(); err != nil {
 			logf("%v", err)
 			os.Exit(1)
 		}
+		applyConfigDir(configRulesKey, configAggsKey)
 		// The file may have supplied the variables loadConfig already read.
 		loadConfig()
 		addr := ""

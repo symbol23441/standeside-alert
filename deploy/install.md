@@ -10,7 +10,7 @@
 - **部署用户**：通过 SSH 登录服务器的用户，下文的 `~` 指它的家目录。建议用普通用户；用 root 也能安装，`setup.sh` 只打印一条 `WARN`，不再需要 sudo。
 - **安装目录**：`~/standeside-alert`，名字固定，systemd 单元按它找文件。
 - **告警文件**：`/var/log/alerts/alerts.ndjson`，目录属于部署用户，权限 0755；文件权限 0666，本机任何用户都能追加，只有部署用户能删除或替换。
-- **配置**：`~/standeside-alert/deploy/alert-dispatch.env`，权限 0600。安装和升级从不覆盖它，也不覆盖 `deploy/rules.json` 和 `deploy/templates/`。
+- **配置**：全部在 `~/standeside-alert/deploy/config/` 这一个目录里：`alert-dispatch.env`（权限 0600）、`rules.json`、`aggregates.json`、`templates/`。安装和升级从不覆盖其中的文件；迁移部署时拷走这个目录即可，里面不含绝对路径。
 - sudo 只用于第 2 步，其他命令都以部署用户执行。
 
 ## 1. 服务器要求
@@ -81,7 +81,7 @@ rm -rf ~/pkg <包> SHA256SUMS
 1. 前置检查。
 2. 告警目录和 linger，缺了才调用 sudo。
 3. 核对二进制版本与包一致。
-4. `alert-dispatch.env` 不存在时从模板创建（0600）；没有 `ALERT_RULES` 行时补上 `ALERT_RULES=<家目录>/standeside-alert/deploy/rules.json`，并建空规则文件 `[]`。
+4. 建 `deploy/config/`；`alert-dispatch.env` 不存在时从模板创建（0600），`rules.json` 不存在时建空规则文件 `[]`。systemd 单元用 `ALERT_CONFIG_DIR` 指向这个目录，env 文件里不用写路径。旧版本把这些文件放在 `deploy/` 下：发现旧文件而新目录里没有时，`setup.sh` 报错停下，手动把 `alert-dispatch.env`、`rules.json`、`templates/` 移进 `deploy/config/` 并删掉 env 里的 `ALERT_RULES` 行后重跑。
 5. 把三个 systemd 单元链接到 `~/.config/systemd/user`，`daemon-reload`。
 6. 跑一次发送方，确认告警文件为 0666、游标到达文件末尾。`SELFTEST=1` 时先追加一条 `"kind":"selftest"` 告警。
 7. 启用 `alert-dispatch.timer`。
@@ -118,7 +118,7 @@ SELFTEST=1 sh deploy/push.sh <user>@<host>
 
 ```sh
 ssh -t -L 8099:127.0.0.1:8099 <user>@<host> \
-  'ALERT_ENV_FILE=$HOME/standeside-alert/deploy/alert-dispatch.env exec $HOME/standeside-alert/bin/alert-dispatch --web'
+  'ALERT_CONFIG_DIR=$HOME/standeside-alert/deploy/config exec $HOME/standeside-alert/bin/alert-dispatch --web'
 ```
 
 浏览器打开 `http://127.0.0.1:8099`，在渠道区新增渠道、填写变量、点「发测试消息」确认能收到。配完在该终端按 Ctrl-C，网页和转发一起关闭。本机 8099 被占用时把第一个 `8099` 换成别的端口。`-t` 不能省，否则服务器上的网页进程可能不会退出。
@@ -128,7 +128,7 @@ ssh -t -L 8099:127.0.0.1:8099 <user>@<host> \
 检查：
 
 ```sh
-(set -a; . ~/standeside-alert/deploy/alert-dispatch.env; ~/standeside-alert/bin/alert-dispatch --test)
+(set -a; . ~/standeside-alert/deploy/config/alert-dispatch.env; ~/standeside-alert/bin/alert-dispatch --test)
 ```
 
 `--test` 只读进程环境，所以先载入 env；它向每个渠道发一条测试消息。
@@ -140,7 +140,7 @@ loginctl show-user "$(id -un)" -p Linger                # Linger=yes
 systemctl --user is-enabled alert-dispatch.timer        # enabled
 systemctl --user is-active alert-dispatch.timer         # active
 ~/standeside-alert/bin/alert-dispatch --version         # 与包的版本一致
-stat -c '%U %a %n' /var/log/alerts /var/log/alerts/alerts.ndjson ~/standeside-alert/deploy/alert-dispatch.env
+stat -c '%U %a %n' /var/log/alerts /var/log/alerts/alerts.ndjson ~/standeside-alert/deploy/config/alert-dispatch.env
 cat /var/log/alerts/.alert-dispatch.state; echo         # offset 等于告警文件字节数，无 "retry"
 ```
 
