@@ -196,7 +196,10 @@
   @media (max-width: 620px) { .set { grid-template-columns: 1fr; } }
   .set .name { font-weight: 600; }
   .set .name code { font-weight: 400; font-size: 11.5px; color: var(--muted); margin-left: 8px; }
-  .set .desc { font-size: 12px; color: var(--muted); }
+  .q { position: relative; display: inline-block; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--line-strong); color: var(--muted); font-size: 11px; font-weight: 400; line-height: 14px; text-align: center; cursor: help; vertical-align: 1px; outline: none; }
+  .q:hover, .q:focus { border-color: var(--accent); color: var(--accent); }
+  .q::after { content: attr(data-tip); display: none; position: absolute; z-index: 6; left: -8px; top: 22px; width: max-content; max-width: min(340px, 70vw); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--panel); font-size: 12px; font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+  .q:hover::after, .q:focus::after { display: block; }
   .set .in { display: flex; align-items: center; gap: 6px; }
   .set .in input, .set .in select { flex: 1; min-width: 0; }
   .set .in .unit { font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -206,9 +209,9 @@
   details.adv[open] > summary::before { content: "▾ "; }
   details.adv > summary .hint { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
   details.adv .bd { padding: 0 16px 8px; }
-  .fixed { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
+  .fixed { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
   .fixed code { word-break: break-all; }
-  .fixed .desc { grid-column: 2; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .fixed > div, .fixed > code { margin-bottom: 8px; }
 
   /* aggregates */
   #aggs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
@@ -400,6 +403,13 @@ function el(tag, cls, txt) {
   if (cls) { e.className = cls; }
   if (txt != null) { e.textContent = txt; }
   return e;
+}
+// tip is a "?" that shows text when the pointer is over it, or it has focus.
+function tip(text) {
+  var q = el("span", "q", "?");
+  q.setAttribute("data-tip", text);
+  q.tabIndex = 0;
+  return q;
 }
 function btn(label, cls, fn, title) {
   var b = el("button", cls, label);
@@ -1275,9 +1285,9 @@ function renderSettings(view) {
     var row = el("div", "set");
     var meta = el("div");
     var name = el("div", "name", s.label);
+    if (s.hint) { name.appendChild(tip(s.hint)); }
     name.appendChild(el("code", null, s.key));
     meta.appendChild(name);
-    if (s.hint) { meta.appendChild(el("div", "desc", s.hint)); }
     row.appendChild(meta);
     var box = el("div", "in");
     var input;
@@ -1304,9 +1314,10 @@ function renderSettings(view) {
   var fixed = $("set-fixed-bd");
   fixed.textContent = "";
   view.fixed.forEach(function (f) {
-    fixed.appendChild(el("div", null, f.label));
+    var label = el("div", null, f.label);
+    if (f.hint) { label.appendChild(tip(f.hint)); }
+    fixed.appendChild(label);
     fixed.appendChild(el("code", null, f.value || "（未设置）"));
-    fixed.appendChild(el("div", "desc", f.hint));
   });
   markSettingsDirty();
 }
