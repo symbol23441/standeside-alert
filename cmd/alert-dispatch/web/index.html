@@ -221,13 +221,16 @@
   .agg .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
   .agg .top input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; width: 220px; }
   .agg .top .sp { flex: 1; }
-  .agg .what { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-  .agg .f { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 10px; align-items: center; margin-bottom: 6px; }
-  @media (max-width: 620px) { .agg .f { grid-template-columns: 1fr; } }
-  .agg .f label { font-size: 13px; }
-  .agg .f .desc { grid-column: 2; font-size: 12px; color: var(--muted); margin-top: -2px; }
+  .agg .what { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .agg .fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; }
+  @media (max-width: 720px) { .agg .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .agg .f { min-width: 0; }
+  .agg .f.w2 { grid-column: span 2; }
+  .agg .f.w4 { grid-column: 1 / -1; }
+  .agg .f label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .agg .f input[type=text] { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
-  .agg .f input.short { width: 120px; }
+  .agg .f .check { display: flex; align-items: center; gap: 6px; height: 32px; font-size: 13px; }
+  .agg .f .seg button { padding: 5px 12px; }
   #agg-alerts { min-height: 120px; }
   #agg-out { margin-top: 12px; display: none; }
   #agg-out.on { display: block; }
@@ -1359,10 +1362,10 @@ var AGG_TYPES = {
     zh: "窗口内超限",
     what: "同类告警在一个时间窗口内达到一定条数才报一条，例如 5 分钟内失败 3 次。",
     fields: [
-      ["when", "计入哪些告警", 'kind="rest_request_failed"', "text", "留空表示所有告警"],
-      ["by", "分组字段", "host, origin", "list", "每个分组各自计数；留空表示全部算一组"],
-      ["window", "时间窗口", "5m", "short", ""],
-      ["threshold", "达到多少条", "3", "int", ""],
+      ["when", "匹配条件", 'kind="rest_request_failed"', "text", "哪些告警计入；留空表示所有告警"],
+      ["by", "分组字段", "host, origin", "list", "每个分组各自计数，多个用逗号隔开；留空表示全部算一组"],
+      ["window", "时间窗口", "5m", "short", "任意这么长的时间内"],
+      ["threshold", "条数阈值", "3", "int", "窗口内达到这么多条就报"],
       ["repeat", "持续超限时每个窗口再提醒一次", "true", "bool", ""]
     ]
   },
@@ -1370,23 +1373,23 @@ var AGG_TYPES = {
     zh: "定期计数",
     what: "每隔一段时间报一条“这段时间发生了多少次”；一次都没发生就不报。时段按整点对齐。",
     fields: [
-      ["when", "计入哪些告警", 'kind="rest_request_failed"', "text", "留空表示所有告警"],
-      ["by", "分组字段", "host", "list", "每个分组各发一条；留空表示全部算一组"],
-      ["every", "每隔多久报一次", "1h", "short", "最短 1m；24h 是每天零点"],
-      ["threshold", "至少多少条才报", "1", "int", ""]
+      ["when", "匹配条件", 'kind="rest_request_failed"', "text", "哪些告警计入；留空表示所有告警"],
+      ["by", "分组字段", "host", "list", "每个分组各发一条，多个用逗号隔开；留空表示全部算一组"],
+      ["every", "汇报间隔", "1h", "short", "每隔这么久报一次，按整点对齐；最短 1m，24h 是每天零点"],
+      ["threshold", "最少条数", "1", "int", "这段时间不到这么多条就不报"]
     ]
   },
   pair: {
     zh: "配对",
     what: "一条“开始”在时限内没等到同一个键的“结束”才报，例如断连后 5 秒没有重连。",
     fields: [
-      ["open", "“开始”告警", 'kind="ws_closed"', "text", "必填"],
-      ["close", "“结束”告警", 'kind="ws_reconnected"', "text", "必填"],
-      ["key", "配对键取自字段", "conn", "short", "用来区分是哪一个断了；留空表示整条规则只跟踪一件事"],
-      ["key_regex", "从键里截取", "^(.*)#\\d+$", "text", "正则，取第一个括号里的部分；留空表示用整个字段值"],
-      ["within", "等“结束”等多久", "1m", "short", ""],
-      ["repeat", "之后每隔多久再提醒", "10m", "short", "填 0 表示只报一次"],
-      ["max_wait", "最多再跟踪多久", "24h", "short", "之后放弃这条记录"]
+      ["open", "开始条件", 'kind="ws_closed"', "text", "必填。匹配“开始”告警，例如断连"],
+      ["close", "结束条件", 'kind="ws_reconnected"', "text", "必填。匹配“结束”告警，例如重连"],
+      ["key", "配对字段", "conn", "short", "用哪个字段区分是哪一个断了；留空表示整条规则只跟踪一件事"],
+      ["key_regex", "截取正则", "^(.*)#\\d+$", "short", "从配对字段的值里取第一个括号的部分作为键；留空表示用整个值"],
+      ["within", "等待时限", "1m", "short", "“开始”后这么久没等到“结束”就报"],
+      ["repeat", "提醒间隔", "10m", "short", "报过之后每隔这么久再提醒；填 0 表示只报一次"],
+      ["max_wait", "最长跟踪", "24h", "short", "报过之后最多再跟踪这么久，然后放弃这条记录"]
     ]
   }
 };
@@ -1463,50 +1466,54 @@ function renderAggs() {
     li.appendChild(top);
     li.appendChild(el("div", "what", t.what));
 
+    var fields = el("div", "fields");
+    function field(width, label, hint) {
+      var f = el("div", "f" + (width ? " " + width : ""));
+      var lab = el("label", null, label);
+      if (hint) { lab.appendChild(tip(hint)); }
+      f.appendChild(lab);
+      fields.appendChild(f);
+      return f;
+    }
     t.fields.forEach(function (f) {
-      var row = el("div", "f");
-      row.appendChild(el("label", null, f[1]));
       if (f[3] === "bool") {
+        var cbox = field("w2", "持续超限时", "打开：超限期间每过一个窗口再报一次，带最新条数。关闭：只在刚超限时报一次");
+        var wrap = el("label", "check");
         var cb = el("input");
         cb.type = "checkbox";
         cb.checked = rule[f[0]] !== false;
         cb.onchange = function () { if (cb.checked) { delete rule[f[0]]; } else { rule[f[0]] = false; } markAggDirty(); };
-        var wrap = el("div");
         wrap.appendChild(cb);
-        row.appendChild(wrap);
-      } else {
-        var input = el("input", f[3] === "text" || f[3] === "list" ? null : "short");
-        input.type = "text";
-        input.placeholder = (f[3] === "text" || f[3] === "list" ? "例如 " : "默认 ") + f[2];
-        var cur = rule[f[0]];
-        input.value = cur == null ? "" : (Array.isArray(cur) ? cur.join(", ") : String(cur));
-        input.oninput = function () { setAgg(rule, f[0], f[3], input.value); markAggDirty(); };
-        row.appendChild(input);
+        wrap.appendChild(document.createTextNode("每个窗口再提醒一次"));
+        cbox.appendChild(wrap);
+        return;
       }
-      if (f[4]) { row.appendChild(el("div", "desc", f[4])); }
-      li.appendChild(row);
+      var wide = f[3] === "text" || f[3] === "list";
+      var row = field(wide ? "w2" : "", f[1], f[4]);
+      var input = el("input");
+      input.type = "text";
+      input.placeholder = (wide ? "例如 " : "默认 ") + f[2];
+      var cur = rule[f[0]];
+      input.value = cur == null ? "" : (Array.isArray(cur) ? cur.join(", ") : String(cur));
+      input.oninput = function () { setAgg(rule, f[0], f[3], input.value); markAggDirty(); };
+      row.appendChild(input);
     });
 
-    var orig = el("div", "f");
-    orig.appendChild(el("label", null, "原告警"));
+    var orig = field("w2", "原告警", "照常发送：原告警和聚合结果都发。不再发送：被这条规则计入的原告警任何渠道都收不到，只发聚合结果");
     var seg = el("div", "seg");
-    [["keep", "照常发送"], ["drop", "不再发送（只发聚合结果）"]].forEach(function (o) {
+    [["keep", "照常发送"], ["drop", "不再发送"]].forEach(function (o) {
       var on = (rule.original || "keep") === o[0];
       seg.appendChild(btn(o[1], on ? "on" : "", function () {
         if (o[0] === "keep") { delete rule.original; } else { rule.original = "drop"; }
         renderAggs(); markAggDirty();
       }));
     });
-    var segWrap = el("div");
-    segWrap.appendChild(seg);
-    orig.appendChild(segWrap);
-    li.appendChild(orig);
+    orig.appendChild(seg);
 
-    var emit = el("div", "f");
-    emit.appendChild(el("label", null, "附加字段"));
+    var emit = field("w2", "附加字段", "一个 JSON 对象，加到产出的告警上，给后面的规则和电话渠道匹配用；留空表示不加");
     var ef = el("input");
     ef.type = "text";
-    ef.placeholder = '例如 {"level":"critical","phone_call":true}';
+    ef.placeholder = '例如 {"level":"critical"}';
     ef.value = rule.emit_fields ? JSON.stringify(rule.emit_fields) : "";
     ef.onchange = function () {
       var raw = ef.value.trim();
@@ -1515,8 +1522,7 @@ function renderAggs() {
       catch (e) { toast("附加字段要写成一个 JSON 对象：" + e.message, true); }
     };
     emit.appendChild(ef);
-    emit.appendChild(el("div", "desc", "加到产出的告警上，给后面的规则和电话渠道匹配用；留空表示不加"));
-    li.appendChild(emit);
+    li.appendChild(fields);
     box.appendChild(li);
   });
 }
