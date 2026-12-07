@@ -1477,14 +1477,14 @@ function renderAggs() {
     }
     t.fields.forEach(function (f) {
       if (f[3] === "bool") {
-        var cbox = field("w2", "持续超限时", "打开：超限期间每过一个窗口再报一次，带最新条数。关闭：只在刚超限时报一次");
+        var cbox = field("w2", "持续提醒", "勾选：报出后静默一个窗口，之后仍超限就再报一条（带最新条数），直到条数回落。不勾选：每轮故障只在刚超限时报一次；条数回落后再次超限才会再报");
         var wrap = el("label", "check");
         var cb = el("input");
         cb.type = "checkbox";
         cb.checked = rule[f[0]] !== false;
         cb.onchange = function () { if (cb.checked) { delete rule[f[0]]; } else { rule[f[0]] = false; } markAggDirty(); };
         wrap.appendChild(cb);
-        wrap.appendChild(document.createTextNode("每个窗口再提醒一次"));
+        wrap.appendChild(document.createTextNode("故障持续时，每个窗口再报一次"));
         cbox.appendChild(wrap);
         return;
       }

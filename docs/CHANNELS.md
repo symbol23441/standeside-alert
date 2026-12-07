@@ -190,7 +190,7 @@ ALERT_AGGREGATES=/etc/alert/aggregates.json
 | `by` | 否 | 无（全部算一组） | 分组字段列表，支持 `a.b`；字段不存在按空字符串 |
 | `window` | 否 | `"5m"` | 窗口长度 |
 | `threshold` | 否 | `3` | 窗口内达到这个数量时产出 |
-| `repeat` | 否 | `true` | `true`：超过阈值期间每个窗口再产出一次；`false`：只在越过阈值时产出一次 |
+| `repeat` | 否 | `true` | `true`：产出后静默一个窗口，之后仍超限就再产出一条（带最新条数），直到条数回落；`false`：每轮超限只产出一次，条数回落后再次超限才会再产出 |
 
 `window_count` 的字段：
 
