@@ -30,13 +30,22 @@
   header .in { max-width: 1480px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
   header h1 { font-size: 16px; margin: 0; font-weight: 600; }
   header .sub { color: var(--muted); font-size: 12px; }
-  header .sp { flex: 1; }
+  header .in { white-space: nowrap; }
+  header .in > :not(#sub) { flex: none; }
+  #sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 520px) {
+    header .in { padding: 10px; gap: 6px; }
+    header .dot, header h1 { display: none; }
+  }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
   .banner { max-width: 1480px; margin: 12px auto -6px; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-size: 13px; white-space: pre-wrap; }
 
-  main { padding: 20px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  main { padding: 20px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
   @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
-  .stack { display: grid; gap: 20px; }
+  .stack { display: grid; gap: 12px; min-width: 0; }
+  main .card > .hd { padding: 10px 12px; }
+  main .card > .bd { padding: 12px; }
+  main .empty { padding: 14px 0; }
 
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
   .card > .hd { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -82,6 +91,8 @@
   .dirty { font-size: 12px; color: var(--warn); display: none; }
   .dirty.on { display: inline; }
   .tail { margin-top: 12px; font-size: 12px; color: var(--muted); }
+  ul.tail { padding-left: 1.5em; margin-bottom: 0; line-height: 1.7; }
+  ul.tail li + li { margin-top: 4px; }
   .tail code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
   .placeholder { color: var(--muted); padding: 40px 0; text-align: center; }
 
@@ -101,7 +112,7 @@
   }
   .page { display: none; }
   .page.on { display: block; }
-  .col { max-width: 900px; padding: 20px; display: grid; gap: 20px; }
+  .col { grid-template-columns: minmax(0, 1fr); padding: 20px; display: grid; gap: 20px; }
 
   /* shared condition editor */
   .cond-ed { margin-bottom: 4px; }
@@ -179,7 +190,7 @@
   .rawnote { font-size: 12px; color: var(--warn); margin-bottom: 6px; }
 
   /* templates */
-  .tpl { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; }
+  .tpl { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px; }
   @media (max-width: 560px) { .tpl { grid-template-columns: 1fr; } }
   #tpl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; align-content: start; }
   #tpl-list button { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -272,7 +283,7 @@
   .xrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .xrow:last-child { border-bottom: 0; }
   .xrow .xhint { font-size: 12px; color: var(--muted); }
-  .xrow input[type=file] { font-size: 12.5px; }
+  #imp-name { flex: 1 1 120px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .imp-line { font-size: 13px; margin: 4px 0; }
   .imp-line b { font-weight: 600; }
   .imp-line.warn { color: var(--warn); }
@@ -318,9 +329,7 @@
   <h1>告警配置</h1>
   <span class="badge" id="mode-badge" hidden></span>
   <span class="sub" id="sub"></span>
-  <span class="sp"></span>
   <button id="rt-status" type="button" hidden>运行状态</button>
-  <span class="sub" id="meta"></span>
 </div></header>
 
 <div class="banner" id="reload-banner" hidden></div>
@@ -378,7 +387,7 @@
 <div class="page" id="page-rules">
 <main>
   <section class="card">
-    <div class="hd"><h2>规则列表</h2><span class="hint">按顺序判断，第一条命中的生效；决定发什么和发往哪些渠道</span><span class="sp"></span><span class="dirty" id="dirty">● 未保存</span></div>
+    <div class="hd"><h2>规则列表</h2><span class="sp"></span><span class="dirty" id="dirty">● 未保存</span></div>
     <div class="bd">
       <ul id="rules"></ul>
       <div class="foot">
@@ -387,7 +396,12 @@
         <button id="reload-rules" type="button">撤销修改</button>
         <button id="save-rules" type="button" class="primary">保存规则</button>
       </div>
-      <div class="tail">一条规则里的多个条件要全部满足（并且）。要表达「或」：同一字段用正则，如 <code>kind =~ "cmd|disk_full"</code>；不同字段就拆成多条规则。条件为空的规则命中所有告警，适合放在最后做默认模板。字段不存在按空字符串比较，<code>a.b</code> 取嵌套字段，正则匹配整个值。</div>
+      <ul class="tail" aria-label="规则列表说明">
+        <li>按顺序匹配，第一条命中的规则决定是否发送、使用的模板和目标渠道。</li>
+        <li>同一条规则的所有条件都要满足。表示「或」时，同一字段可用正则 <code>kind =~ "cmd|disk_full"</code>，不同字段可拆成多条规则。</li>
+        <li>空条件匹配所有告警，适合放在最后作为默认规则。</li>
+        <li>用 <code>a.b</code> 读取嵌套字段。缺失字段按空字符串比较，正则匹配整个值。</li>
+      </ul>
     </div>
   </section>
 
@@ -442,11 +456,17 @@
 
 <div class="page" id="page-aggregate"><div class="col">
   <section class="card" id="agg-card">
-    <div class="hd"><h2>聚合规则</h2><span class="hint">在分发规则之前执行；按顺序，一条的产出只交给后面的规则</span><span class="sp"></span>
+    <div class="hd"><h2>聚合规则</h2><span class="sp"></span>
       <button id="agg-add" type="button" class="primary">＋ 新建聚合规则</button></div>
     <div class="bd">
       <ul id="aggs"></ul>
-      <div class="tail">每条改动保存一次即生效：新增和编辑在弹窗里保存，启停、排序、删除随手保存。产出的告警 <code>kind</code> 固定为 <code>agg_&lt;类型&gt;_alert</code>，原告警在 <code>original</code> 里；后面的规则用 <code>pair.rule="规则名"</code> 这样的条件接着处理。时长写成 <code>5s</code>、<code>5m</code>、<code>1h</code>、<code>24h</code>。</div>
+      <ul class="tail" aria-label="聚合规则说明">
+        <li>聚合先于分发执行。每条规则生成的告警只交给后续规则处理。</li>
+        <li>新增和编辑在弹窗中保存。启停、排序和删除自动保存。</li>
+        <li>聚合告警的 <code>kind</code> 为 <code>agg_&lt;类型&gt;_alert</code>，<code>original</code> 保留原告警。</li>
+        <li>后续规则可用 <code>pair.rule="规则名"</code> 匹配指定规则的产出。</li>
+        <li>时长示例包括 <code>5s</code>、<code>5m</code>、<code>1h</code> 和 <code>24h</code>。</li>
+      </ul>
     </div>
   </section>
   <section class="card" id="agg-test-card">
@@ -478,17 +498,22 @@
   </div>
   <section class="card" id="set-fixed">
     <div class="hd"><h2>只读</h2><span class="hint">这几项不在页面上改</span></div>
-    <div class="bd"><div class="fixed" id="set-fixed-bd"></div></div>
+    <div class="bd">
+      <div class="fixed"><div>配置目录</div><code id="cfg-dir"></code></div>
+      <div class="fixed" id="set-fixed-bd"></div>
+    </div>
   </section>
 
   <section class="card">
-    <div class="hd"><h2>配置管理</h2><span class="hint">导入导出整套配置；实际目录 <code id="cfg-dir"></code></span></div>
+    <div class="hd"><h2>配置管理</h2><span class="hint">导入导出整套配置</span></div>
     <div class="bd">
       <div class="xrow"><button id="exp-full" type="button">完整导出 ZIP</button><span class="xhint">包含全部渠道密钥，下载前会再确认</span></div>
       <div class="xrow"><button id="exp-red" type="button">脱敏导出 ZIP</button><span class="xhint">去掉声明的密钥和 URL 里的账号；自定义 Webhook 地址可能仍含 token，分享注意</span></div>
       <div class="xrow">
-        <input type="file" id="imp-file" accept=".zip">
-        <button id="imp-preview" type="button">导入预览</button>
+        <input type="file" id="imp-file" accept=".zip" hidden>
+        <button id="imp-pick" type="button">选择配置 ZIP</button>
+        <span id="imp-name" class="xhint" aria-live="polite">未选择文件</span>
+        <button id="imp-preview" type="button" disabled>导入预览</button>
         <button id="imp-apply" type="button" class="primary" disabled>确认导入</button>
       </div>
       <div id="imp-panel"></div>
@@ -804,7 +829,6 @@ function loadInfo() {
   return api("/api/info").then(function (r) {
     if (!r.ok) { return; }
     return r.json().then(function (d) {
-      show($("meta"), "主机 " + d.host + " · 配置目录 " + d.config_dir + " · 版本 " + d.version);
       show($("cfg-dir"), d.config_dir);
     });
   });
@@ -1243,8 +1267,7 @@ function renderChannelList() {
     top.appendChild(el("span", "sp"));
     var result = el("div", "test-result");
     top.appendChild(btn("测试", "", function () { testSaved(c, result); }, "发一条测试消息"));
-    top.appendChild(btn("编辑", "", function () { openChannel(c, false); }));
-    top.appendChild(btn("复制", "", function () { openChannel(c, true); }, "复制一份，保存时生成新编号"));
+    top.appendChild(btn("编辑", "", function () { openChannel(c); }));
     top.appendChild(btn(c.enabled ? "停用" : "启用", "", function () { toggleChannel(c); }));
     top.appendChild(btn("删除", "danger", function () { removeChannel(c); }));
     li.appendChild(top);
@@ -1306,13 +1329,13 @@ function openCreate() {
   $("chan-dialog").showModal();
 }
 
-function openChannel(c, copy) {
+function openChannel(c) {
   var values = {};
   (decls[c.type] || []).forEach(function (v) { values[v.name] = (c.config || {})[v.name] || ""; });
   draft = {
-    base: c, isNew: copy, type: c.type,
-    name: c.name || zh(c.type), enabled: copy ? true : c.enabled,
-    values: values, env: copy ? [] : (c.env_provided || []), step: "form"
+    base: c, isNew: false, type: c.type,
+    name: c.name || zh(c.type), enabled: c.enabled,
+    values: values, env: c.env_provided || [], step: "form"
   };
   renderDialog();
   $("chan-dialog").showModal();
@@ -1486,8 +1509,8 @@ var DEFAULT_ALERTS = "/var/log/alerts/alerts.ndjson";
 var GUIDE_EXAMPLES = [
   ["Shell", 'echo \'{"ts":"\'"$(date -u +%FT%TZ)"\'","src":"my-app","kind":"backup_failed","msg":"rsync exit 23"}\' >> __ALERTS__', function (s) { return "'" + String(s).split("'").join("'\\''") + "'"; }],
   ["Python", 'import json, datetime\n\nline = json.dumps({\n    "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),\n    "src": "my-app", "kind": "backup_failed", "msg": "rsync exit 23",\n}, ensure_ascii=False)\nwith open("__ALERTS__", "a", encoding="utf-8") as f:\n    f.write(line + "\\n")', function (s) { return JSON.stringify(String(s)); }],
-  ["Java", '// 零依赖；trigger/java/AlertWriter.java 有完整封装\nimport java.nio.file.*;\nimport java.time.Instant;\n\nString line = "{\\"ts\\":\\"" + Instant.now() + "\\",\\"src\\":\\"my-app\\","\n    + "\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}";\nFiles.write(Paths.get("__ALERTS__"), (line + "\\n").getBytes("UTF-8"),\n    StandardOpenOption.CREATE, StandardOpenOption.APPEND);', function (s) { return JSON.stringify(String(s)); }],
-  ["Go", '// import os, fmt, time；trigger/go/alertwriter 有封装和 slog Handler\nf, err := os.OpenFile("__ALERTS__", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)\nif err != nil { log.Fatal(err) }\nfmt.Fprintf(f, "{\\"ts\\":%q,\\"src\\":\\"my-app\\",\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}\\n",\n    time.Now().UTC().Format(time.RFC3339))\nf.Close()', function (s) { return JSON.stringify(String(s)); }],
+  ["Java", "// Java 8+，依赖 com.fasterxml.jackson.core:jackson-databind 2.x\nimport com.fasterxml.jackson.databind.ObjectMapper;\nimport java.nio.file.*;\nimport java.time.Instant;\nimport static java.nio.charset.StandardCharsets.UTF_8;\n\nclass AlertExample {\n    public static void main(String[] args) throws Exception {\n        String line = new ObjectMapper().createObjectNode()\n            .put(\"ts\", Instant.now().toString())\n            .put(\"src\", \"my-app\")\n            .put(\"kind\", \"backup_failed\")\n            .put(\"msg\", \"rsync exit 23\")\n            .toString();\n\n        Files.write(Paths.get(__ALERTS__), (line + \"\\n\").getBytes(UTF_8),\n            StandardOpenOption.CREATE, StandardOpenOption.APPEND);\n    }\n}", function (s) { return JSON.stringify(String(s)); }],
+  ["Go", "package main\n\nimport (\n    \"encoding/json\"\n    \"log\"\n    \"os\"\n    \"time\"\n)\n\nfunc main() {\n    f, err := os.OpenFile(__ALERTS__, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)\n    if err != nil {\n        log.Print(err)\n        return\n    }\n    defer f.Close()\n\n    err = json.NewEncoder(f).Encode(map[string]string{\n        \"ts\":   time.Now().UTC().Format(time.RFC3339),\n        \"src\":  \"my-app\",\n        \"kind\": \"backup_failed\",\n        \"msg\":  \"rsync exit 23\",\n    })\n    if err != nil {\n        log.Print(err)\n    }\n}", function (s) { return JSON.stringify(String(s)); }],
   ["Node.js", 'const fs = require("fs");\nconst line = JSON.stringify({\n  ts: new Date().toISOString(), src: "my-app",\n  kind: "backup_failed", msg: "rsync exit 23",\n});\nfs.appendFileSync("__ALERTS__", line + "\\n");', function (s) { return JSON.stringify(String(s)); }]
 ];
 
@@ -1500,7 +1523,7 @@ function openGuide() {
   var body = $("gd-body");
   body.textContent = "";
   var path = alertsPath();
-  body.appendChild(el("div", "shared", "往告警文件追加一行 JSON 就是一条告警，写入方每轮自动读取并发送。"));
+  body.appendChild(el("div", "shared", "往告警文件追加一行 JSON 就是一条告警，发送服务会定期读取并发送。"));
   var p = el("div", "gd-path");
   p.appendChild(el("span", "label", "本机告警文件"));
   p.appendChild(el("code", "", path));
@@ -1576,7 +1599,10 @@ function renderRules() {
   var box = $("rules");
   box.textContent = "";
   if (rules.length === 0) {
-    box.appendChild(el("li", "empty", "没有规则：普通告警原文发往所有启用的渠道。加一条空条件的规则放在最后，可以统一换模板"));
+    var emptyRule = el("li", "empty");
+    emptyRule.appendChild(el("div", "", "未配置规则时，告警将以原始 JSON 格式发送至所有已启用的渠道。"));
+    emptyRule.appendChild(el("div", "", "如需统一消息格式，可在规则列表末尾添加一条无条件规则，并指定消息模板。"));
+    box.appendChild(emptyRule);
   }
   rules.forEach(function (rule, index) {
     var li = el("li", "rule " + rule.action);
@@ -1598,7 +1624,7 @@ function renderRules() {
     li.appendChild(top);
 
     var ed = condEditor(rule.when, function (expr) { rule.when = expr; markRulesDirty(); });
-    li.appendChild(ed);
+    li.appendChild(ed.node);
 
     var then = el("div", "then");
     then.appendChild(el("span", "label", "则"));
@@ -2550,8 +2576,12 @@ $("exp-red").onclick = function () { download("/api/export/redacted"); };
 
 var importFile = null;
 
+$("imp-pick").onclick = function () { $("imp-file").click(); };
 $("imp-file").onchange = function () {
   importFile = $("imp-file").files[0] || null;
+  $("imp-name").title = importFile ? importFile.name : "";
+  show($("imp-name"), importFile ? importFile.name : "未选择文件");
+  $("imp-preview").disabled = !importFile;
   $("imp-apply").disabled = true;
   $("imp-panel").textContent = "";
 };
@@ -2666,10 +2696,8 @@ function importDone(rep) {
   else if (rep.queue_error) { msg += "；积压清理失败：" + rep.queue_error + "，发送方下一轮自行对账"; }
   else if ((rep.affected || []).length) { msg += "；受影响渠道的旧队列由发送方下一轮对账"; }
   toast(msg);
-  importFile = null;
   $("imp-file").value = "";
-  $("imp-panel").textContent = "";
-  $("imp-apply").disabled = true;
+  $("imp-file").onchange();
   loadAll();
 }
 
