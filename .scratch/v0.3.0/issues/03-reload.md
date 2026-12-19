@@ -1,6 +1,6 @@
 # 03 实现配置热加载与历史版本
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 01
 

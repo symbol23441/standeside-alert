@@ -1,6 +1,6 @@
 # 08 重组导航与通知渠道首页
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 06
 

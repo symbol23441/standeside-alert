@@ -1,6 +1,6 @@
 # 12 接入指南、健康状态与完整通路测试
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 05、08、09、10
 

@@ -1,6 +1,6 @@
 # 11 实现导入、导出与版本恢复
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 03、05、08
 

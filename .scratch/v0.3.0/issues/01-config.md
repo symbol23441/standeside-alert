@@ -1,6 +1,6 @@
 # 01 建立可迁移配置目录
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 无
 

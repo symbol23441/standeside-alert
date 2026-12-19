@@ -1,6 +1,6 @@
 # 13 发布与首次使用验收
 
-Status: ready-for-agent
+Status: ready-for-human
 
 Blocked by: 07、11、12
 

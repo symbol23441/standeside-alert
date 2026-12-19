@@ -1,6 +1,6 @@
 # 06 实现本地 Web 与 SSH 转发
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 02、03
 

@@ -1052,6 +1052,34 @@ function startTracking(d) {
   pollTrace();
 }
 
+function traceDetail(ev) {
+  var text = ev.detail || "";
+  if (ev.stage === "read") { return text; }
+  var labels = {
+    "not offered to the aggregate rules": "未进入聚合处理",
+    "kept": "保留原始告警",
+    "derived alert": "生成派生告警",
+    "filtered": "已过滤",
+    "no rule matched; every enabled channel gets the alert as written": "未命中分发规则，向所有已启用渠道发送原文",
+    "no enabled channel receives this alert": "没有可接收此告警的已启用渠道",
+    "sent": "发送成功",
+    "dropped: the retry queue is full": "重试队列已满，已放弃投递",
+    "dropped: the channel was removed or changed": "渠道已移除或变更，已放弃投递",
+    "dropped: the confirmed import or restore replaced this target": "导入或恢复已替换接收目标，按确认结果清理积压"
+  };
+  if (Object.prototype.hasOwnProperty.call(labels, text)) { return labels[text]; }
+  return text
+    .replace(/^channel (\d+) \((.*)\): queued$/, "#$1 $2 已进入发送队列")
+    .replace(/^absorbed by (.*); (\d+) derived alert\(s\) follow$/, "规则 $1 已拦截原始告警，产生 $2 条派生告警")
+    .replace(/^filtered by rule (\d+); no channel gets it$/, "第 $1 条规则已过滤此告警")
+    .replace(/^rule (\d+) (raw|render) → channels (.+)$/, function (_, n, action, ids) {
+      return "第 " + n + " 条规则，" + (action === "raw" ? "原文发送" : "使用模板") +
+        " → " + (ids === "(all)" ? "全部渠道" : "#" + ids.split(",").join("、#"));
+    })
+    .replace(/^given up after (\d+) attempt\(s\): /, "尝试 $1 次后放弃，原因：")
+    .replace(/^attempt (\d+) failed, will retry: /, "第 $1 次发送失败，将重试，原因：");
+}
+
 function renderTrace(d) {
   var list = $("rt-trace");
   if (!list) { return; }
@@ -1060,7 +1088,7 @@ function renderTrace(d) {
     var li = el("li");
     li.appendChild(el("span", "t", fmtClock(ev.at)));
     li.appendChild(el("span", "badge", STAGE_ZH[ev.stage] || ev.stage));
-    li.appendChild(el("span", null, ev.detail));
+    li.appendChild(el("span", null, traceDetail(ev)));
     list.appendChild(li);
   });
 }

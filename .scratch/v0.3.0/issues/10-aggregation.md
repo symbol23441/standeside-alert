@@ -1,6 +1,6 @@
 # 10 用独立表单编辑三类聚合规则
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 04、09
 

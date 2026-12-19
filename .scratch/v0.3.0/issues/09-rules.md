@@ -1,6 +1,6 @@
 # 09 精简分发规则与消息模板
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 08
 

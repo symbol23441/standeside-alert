@@ -1,6 +1,6 @@
 # 07 安装和管理 systemd 服务
 
-Status: ready-for-agent
+Status: ready-for-human
 
 Blocked by: 05、06
 

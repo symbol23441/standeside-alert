@@ -1,6 +1,6 @@
 # 02 统一 alert 入口与告警写入
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 01
 

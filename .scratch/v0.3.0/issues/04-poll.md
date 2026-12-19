@@ -1,6 +1,6 @@
 # 04 实现常驻扫描和聚合状态管理
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 02、03
 

@@ -1,6 +1,6 @@
 # 05 实现渠道并发、启停与故障恢复
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 04
 
