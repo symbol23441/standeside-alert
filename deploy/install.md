@@ -1,208 +1,186 @@
 # 部署到服务器
 
-发送方以部署用户的 systemd 用户级服务运行，每分钟一次。有两种部署方式，服务器上最终的状态相同：
-
-- **发布包**（推荐，第 3、4 步）：服务器上只放编译好的程序和运行所需的几个文件，不放源码，不装 git、Go 或其他运行时。
-- **git 部署**（第 4 步末尾）：开发机一条命令把源码仓库和编译好的程序推到服务器，适合经常改代码的人。
+v0.3.0 起只有一个程序 `alert`：写入、发送、管理和配置网页都在里面。发送方以部署用户的 systemd **用户级服务**常驻运行（默认每 3 秒检查一次新增告警），`alert install` 一条命令完成安装，`alert restart` 完成升级。
 
 ## 约定
 
-- **部署用户**：通过 SSH 登录服务器的用户，下文的 `~` 指它的家目录。建议用普通用户；用 root 也能安装，`setup.sh` 只打印一条 `WARN`，不再需要 sudo。
-- **安装目录**：`~/standeside-alert`，名字固定，systemd 单元按它找文件。
-- **告警文件**：`/var/log/alerts/alerts.ndjson`，目录属于部署用户，权限 0755；文件权限 0666，本机任何用户都能追加，只有部署用户能删除或替换。
-- **配置**：全部在 `~/standeside-alert/deploy/config/` 这一个目录里：`alert-dispatch.env`（权限 0600）、`rules.json`、`aggregates.json`、`templates/`。安装和升级从不覆盖其中的文件；迁移部署时拷走这个目录即可，里面不含绝对路径。
-- sudo 只用于第 2 步，其他命令都以部署用户执行。
+- **部署用户**：通过 SSH 登录服务器的用户，下文的 `~` 指它的家目录。建议用普通用户；用 root 也能装。
+- **程序位置**：任意固定目录，下文以 `~/alert` 为例。systemd 单元按安装时的绝对路径找程序，装好后不要挪动它。
+- **配置目录**：程序旁边的 `config/`（即 `~/alert/config/`，也可用 `--config-dir` 或 `ALERT_CONFIG_DIR` 指到别处）。`alert install` 自动创建；迁移部署拷走整个目录即可。
+- **告警文件**：`/var/log/alerts/alerts.ndjson`（可在 `settings.json` 的 `alerts_file` 改）。目录属于部署用户，权限 0755；文件权限 0666，本机任何用户都能追加，只有部署用户能删除或替换。
+- 服务命令在非 Linux 主机上会拒绝执行，并提示改用前台方式（`alert` 或 `alert serve`）。
 
 ## 1. 服务器要求
 
-Linux x86_64 或 aarch64；systemd ≥ 240 且有用户级 systemd；`/var/log` 在本地文件系统上（不能是 NFS/CIFS）；有 `flock`（util-linux）和 `sha256sum`；用 git 部署时还要有 `git`。安装不需要外网，发送告警时需要能访问所用渠道。
+Linux x86_64 或 aarch64；systemd 且有用户级 systemd（`systemctl --user`）；`/var/log`（或你指定的告警目录）在本地文件系统上（不能是 NFS/CIFS）。安装不需要外网，发送告警时需要能访问所用渠道。
 
 检查（以部署用户直接 SSH 登录后执行，不要经 `su`/`sudo -u` 切换）：
 
 ```sh
 whoami; uname -sm; systemctl --version | head -1
 systemctl --user is-system-running      # running 或 degraded
-command -v flock sha256sum
 df -T /var/log | tail -1
 ```
 
-## 2. 一次性 root 操作
+## 2. 获取程序
+
+从 [Releases](https://github.com/symbol23441/standeside-alert/releases) 下载与服务器架构对应的 `alert` 可执行文件（x86_64 用 `linux-amd64`，aarch64 用 `linux-arm64`）。
+
+或在自己的电脑上从源码构建（需要 Go 1.22+，在源码目录里执行）：
 
 ```sh
-sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 /var/log/alerts
-sudo loginctl enable-linger "$(id -un)"
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o alert-linux-amd64 ./cmd/alert-dispatch
+# aarch64 服务器把 GOARCH 换成 arm64
 ```
 
-第一条建告警目录并交给部署用户。第二条让部署用户的 systemd 服务在无人登录时和开机后照常运行。
+产物是静态链接的单个文件，服务器上没有任何运行时依赖。
 
-可以跳过：第 4 步的 `setup.sh` 发现缺了会自己调用 sudo。sudo 要密码时，在终端里会提示输入；没有终端时脚本停下并打印 `FAIL need: sudo ...`，交给有权限的人执行后重跑即可。
+## 3. 安装
 
-## 3. 获取发布包
-
-从 [Releases](https://github.com/symbol23441/standeside-alert/releases) 下载与服务器架构对应的 `tar.gz` 和 `SHA256SUMS`，放到开发机当前目录下的 `dist/`，直接进入第 4 步，不需要 Go。
-
-要用未发布的代码时，自己打包：在源码仓库里，工作区干净时执行：
+在自己的电脑上执行（`<user>@<host>` 换成服务器）：
 
 ```sh
-sh deploy/package.sh
+ssh <user>@<host> mkdir -p '~/alert'
+scp alert-linux-amd64 <user>@<host>:'~/alert/alert'
+ssh -t <user>@<host> '~/alert/alert install'
 ```
 
-需要 Go 1.22+。产物在 `dist/`：
+`alert install` 是幂等的，重复执行会校验已装好的内容、只替换程序自己的部分，配置和告警不受影响。它依次：
 
-| 文件 | 用途 |
-| ---- | ---- |
-| `standeside-alert-<版本>-linux-amd64.tar.gz` | x86_64 服务器 |
-| `standeside-alert-<版本>-linux-arm64.tar.gz` | aarch64 服务器 |
-| `SHA256SUMS` | 校验和 |
+1. 确认程序能回答 `--version`（服务启动的就是这个程序）。
+2. 创建并整体校验配置目录 `~/alert/config/`，打印实际路径。
+3. 准备告警目录：已可写则跳过；不可写时先以当前用户建，不行再通过免密 sudo 建。sudo 不可用时停下，打印需要手工执行一次的命令，执行后重跑 `alert install` 即可。
+4. 开启 linger（服务在无人登录时和开机后照常运行；同样只在需要时用 sudo）。
+5. 写入用户级单元 `~/.config/systemd/user/alert.service`（`ExecStart` 是 `~/alert/alert serve --config-dir ~/alert/config`），reload、设置开机启动并立即启动。
+6. 自检：确认服务进入 active，并探测网页是否在回答（网页端口被占用只是警告，发送照常）。成功时打印服务状态、实际配置目录、告警文件路径、网页地址和下一步。
 
-`<版本>` 是 `git describe` 的结果。包解开是一个 `standeside-alert/` 目录，内容：`bin/`（`alert-dispatch`、`alert`）、`deploy/` 下的 systemd 单元、env 模板、`setup.sh`、`install.sh`，`trigger/` 下的 `alert.sh`、`alert-emit` 和 exit-alert，以及 `VERSION`。
+需要 sudo 的只有第 3、4 步；全程不会有其他 root 操作。
 
-## 4. 安装或升级
+## 4. 首次接入
 
-首次安装和升级是同一套命令。`<包>` 换成与服务器架构对应的文件名。
-
-开发机：
+按安装输出的提示，在自己的电脑上执行（用户名和主机名按输出替换）：
 
 ```sh
-scp dist/<包> dist/SHA256SUMS <user>@<host>:
+alert web <user>@<host>
 ```
 
-服务器：
+它会用本机的 SSH 配置建立只绑定回环地址的端口转发（本机 8099 → 服务器 8099），自动打开浏览器；退出（Ctrl-C）时转发一并关闭。本机 8099 被占用时改用 `--port 9090`；远端网页不在 8099 时用 `--remote-port`；SSH 端口不是 22 时用 `--ssh-port`，例如：
 
 ```sh
-grep ' <包>$' SHA256SUMS | sha256sum -c -              # 必须输出 OK
-rm -rf ~/pkg && mkdir ~/pkg && tar -xzf <包> -C ~/pkg
-SELFTEST=1 sh ~/pkg/standeside-alert/deploy/install.sh
-rm -rf ~/pkg <包> SHA256SUMS
+alert web ubuntu@example.org --port 9090 --remote-port 8099 --ssh-port 2222
 ```
 
-`install.sh` 先把包里的每个文件以改名方式替换到 `~/standeside-alert`，定时器正好运行也不会读到半个文件；再执行 `deploy/setup.sh`，它是幂等的，已满足的项打印 `ok`，补做的项打印 `done`：
+在打开的网页首页：
 
-1. 前置检查。
-2. 告警目录和 linger，缺了才调用 sudo。
-3. 核对二进制版本与包一致。
-4. 建 `deploy/config/`；`alert-dispatch.env` 不存在时从模板创建（0600），`rules.json` 不存在时建空规则文件 `[]`。systemd 单元用 `ALERT_CONFIG_DIR` 指向这个目录，env 文件里不用写路径。旧版本把这些文件放在 `deploy/` 下：发现旧文件而新目录里没有时，`setup.sh` 报错停下，手动把 `alert-dispatch.env`、`rules.json`、`templates/` 移进 `deploy/config/` 并删掉 env 里的 `ALERT_RULES` 行后重跑。
-5. 把三个 systemd 单元链接到 `~/.config/systemd/user`，`daemon-reload`。
-6. 跑一次发送方，确认告警文件为 0666、游标到达文件末尾。`SELFTEST=1` 时先追加一条 `"kind":"selftest"` 告警。
-7. 启用 `alert-dispatch.timer`。
+1. 在**通知渠道**里点「添加渠道」，选类型。例如未开启签名的飞书机器人，只填 Webhook 就能保存；测试可选，点了会用表单里的值真发一条。
+2. 打开**接入指南**，它展示这台服务器实际的告警文件路径，并给出 Shell、Python、Java、Go、Node.js 的写入示例和复制按钮。
+3. 按指南在服务器上写入一条告警，例如：
 
-成功时没有 `FAIL`。`WARN ALERT_CHANNEL is empty` 表示还没配渠道，见第 5 步。`WARN cursor ... != file size` 或 `WARN lines waiting for retry` 表示安装已完成但渠道发送失败，见第 9 节。
+   ```sh
+   ~/alert/alert emit backup_failed msg="rsync exit 23"
+   ```
 
-升级不需要重启任何服务，下一分钟起使用新程序。升级时不必加 `SELFTEST=1`。
+   对应的群里几秒内收到消息。全程无需修改文件、理解 systemd、配置规则或阅读完整手册。
 
-### 另一种方式：git 部署
+服务未经配置即可启动：没有启用渠道时，首页会提示尚未接通通知，告警只留在告警文件里，游标照常前移，之后加的渠道不会补发旧告警。
 
-不打包，跳过第 3 步。在开发机的源码仓库里，工作区干净时执行：
+## 5. 服务管理
+
+六个命令管理同一个服务：
 
 ```sh
-SELFTEST=1 sh deploy/push.sh <user>@<host>
+~/alert/alert status
+~/alert/alert restart     # 升级程序后执行
+~/alert/alert stop        # 停止；告警文件、游标和重试队列原样保留
+~/alert/alert start
+~/alert/alert uninstall   # 只删单元文件，配置和数据不动
 ```
 
-主机、端口、密钥照常写在 `~/.ssh/config` 里，不要写成 `<host>:22`。首次部署和升级是同一条命令，脚本依次：
+`status` 的输出示例：
 
-1. 在服务器上建好 `~/standeside-alert` 仓库并开启 `updateInstead`，把当前提交用 `git push` 推成它的 `main`，工作区随之更新。
-2. 在开发机交叉编译，把与服务器架构对应的二进制上传到 `bin/`，校验 sha256 后以改名方式替换；服务器上已是同一版本时不上传。
-3. 在服务器上执行同一个 `deploy/setup.sh`，结果的判断方法同上。
+```
+service: active, enabled at boot, linger on
+program: alert v0.3.0 (alertwriter 1.0.0)
+configuration: /home/ubuntu/alert/config
+alerts file: /var/log/alerts/alerts.ndjson (12345 bytes, cursor at 12345)
+web: http://127.0.0.1:8099
+```
 
-注意：
-
-- 不要在服务器上修改被 git 跟踪的文件，否则下一次推送被拒绝。`alert-dispatch.env`、`rules.json`、`templates/` 和 `bin/` 不被跟踪，可以改。
-- 不要在服务器上用 `git pull` 升级：二进制不在 git 里，只更新源码不会换程序。
-- 从 git 部署改用发布包：先删掉服务器上的 `~/standeside-alert/.git`，再按第 4 步安装，配置保留。不删的话，发布包改动了被跟踪的文件，之后的推送会被拒绝。
-
-## 5. 配置渠道
-
-模板不带任何渠道：`ALERT_CHANNEL` 为空时告警只留在告警文件里，不发往任何地方，游标照常前移，之后加的渠道不会补发旧告警；安装时 `setup.sh` 对此打印一条 `WARN`。配置改动在下一分钟生效，无需重新安装。
-
-**用配置网页（推荐）。** 网页只监听服务器的 `127.0.0.1:8099`，在自己电脑上执行：
+`cursor` 落后于文件字节数就是有待处理的积压；有告警在等重试时会多一行 `retry queue: N alert(s) waiting`。服务日志：
 
 ```sh
-ssh -t -L 8099:127.0.0.1:8099 <user>@<host> \
-  'ALERT_CONFIG_DIR=$HOME/standeside-alert/deploy/config exec $HOME/standeside-alert/bin/alert-dispatch --web'
+journalctl --user -u alert.service -n 50 --no-pager
 ```
 
-浏览器打开 `http://127.0.0.1:8099`，在渠道区新增渠道、填写变量、点「发测试消息」确认能收到。配完在该终端按 Ctrl-C，网页和转发一起关闭。本机 8099 被占用时把第一个 `8099` 换成别的端口。`-t` 不能省，否则服务器上的网页进程可能不会退出。
+## 6. 升级与从旧版本迁移
 
-**手动编辑 env。** 变量见 `docs/CHANNELS.md`。值后面不能写注释：systemd 只把行首的 `#` 当注释。
+**v0.3.0 之间升级**：把新程序放到同一位置替换旧文件（服务的 `ExecStart` 是绝对路径，文件名不变即可），然后 `~/alert/alert restart`。游标、重试队列、聚合计数存在版本化的状态文件里，配置和运行数据全部保留。
 
-检查：
+**从 v0.2.x 或更早升级**（旧版是 `alert-dispatch` + 每分钟定时器 + env 文件）：程序结构变了，v0.3.0 不做自动迁移，按首次安装装好新版后：
 
-```sh
-(set -a; . ~/standeside-alert/deploy/config/alert-dispatch.env; ~/standeside-alert/bin/alert-dispatch --test)
-```
-
-`--test` 只读进程环境，所以先载入 env；它向每个渠道发一条测试消息。
-
-## 6. 核对
-
-```sh
-loginctl show-user "$(id -un)" -p Linger                # Linger=yes
-systemctl --user is-enabled alert-dispatch.timer        # enabled
-systemctl --user is-active alert-dispatch.timer         # active
-~/standeside-alert/bin/alert-dispatch --version         # 与包的版本一致
-stat -c '%U %a %n' /var/log/alerts /var/log/alerts/alerts.ndjson ~/standeside-alert/deploy/config/alert-dispatch.env
-cat /var/log/alerts/.alert-dispatch.state; echo         # offset 等于告警文件字节数，无 "retry"
-```
+- 旧配置目录里的 `rules.json`、`aggregates.json` 和 `templates/` 格式未变，直接拷进新配置目录即可继续用；渠道和运行参数（旧 env 文件里的 `ALERT_CHANNEL`、`ALERT_TZ` 等）需要在网页上重新添加。
+- 旧版停掉：`systemctl --user disable --now alert-dispatch.timer`，并删除 `~/.config/systemd/user/` 下的 `alert-dispatch.service`、`alert-dispatch.timer`。
+- 旧版的状态文件 `/var/log/alerts/.alert-dispatch.state`（无 `version` 字段）新版不识别：程序会拒绝启动并保护原文件，按报错提示把它移走归档即可。移走后游标从零开始，告警文件里已有的历史会被当作新告警重发一遍；不想重发，就在移走状态文件的同时把旧告警文件也归档（`mv alerts.ndjson alerts.ndjson.old`），写入方下次写入会自动新建文件。
 
 ## 7. 监控服务异常退出
 
-`exit-alert@.service` 在被监控的服务失败时写一行 `"kind":"unit_failed"` 告警。
+`exit-alert@.service` 在被监控的服务失败时写一行 `"kind":"unit_failed"` 告警。单元文件在源码仓库的 `trigger/systemd-exit-alert/` 下（下文以 `<源码>` 指它的路径）。
 
-**部署用户自己的用户级服务**：在其单元的 `[Unit]` 段加 `OnFailure=exit-alert@%n.service`，然后 `systemctl --user daemon-reload`。
+**部署用户自己的用户级服务**：在其单元的 `[Unit]` 段加 `OnFailure=exit-alert@%n.service`，把 `exit-alert@.service` 拷到 `~/.config/systemd/user/` 后 `systemctl --user daemon-reload`。
 
 **系统级服务**：系统级单元只能触发系统级单元，需要注册一份系统级副本：
 
 ```sh
-mkdir -p ~/standeside-alert/deploy/generated
-sed -e "s|%h/standeside-alert|$HOME/standeside-alert|g" -e '/SYSTEMCTL_SCOPE/d' \
-    ~/standeside-alert/trigger/systemd-exit-alert/exit-alert@.service \
-    > ~/standeside-alert/deploy/generated/exit-alert@.service
-sudo systemctl link ~/standeside-alert/deploy/generated/exit-alert@.service
+mkdir -p ~/alert/generated
+sed -e "s|%h|$HOME|g" -e '/SYSTEMCTL_SCOPE/d' \
+    <源码>/exit-alert@.service \
+    > ~/alert/generated/exit-alert@.service
+sudo systemctl link ~/alert/generated/exit-alert@.service
 sudo systemctl daemon-reload
 ```
 
 再在该系统级服务的单元里加 `OnFailure=exit-alert@%n.service`。注意：系统级副本以 root 运行部署用户目录里的脚本，能登录部署用户的人借此能以 root 执行代码；`/home` 单独挂载时，开机早期的失败可能不会告警。升级后若 `exit-alert@.service` 有变化，重做这段命令。
 
-配了 `Restart=` 的服务崩溃后先被重启，不进入失败状态；重启次数超过 `StartLimitBurst` 后才触发告警。
+配了 `Restart=` 的服务崩溃后先被重启，不进入失败状态；重启次数超过 `StartLimitBurst` 后才触发告警。`alert.service` 自己配了 `Restart=on-failure`，停止 3 秒后自动拉起。
 
 ## 8. 回滚与卸载
 
-**回滚**：按第 4 步安装旧版本的包。用 git 部署时，切到旧提交后加 `FORCE=1` 执行：`git checkout <旧提交> && FORCE=1 sh deploy/push.sh <user>@<host>; git checkout main`。配置、告警文件和游标不受影响。
+**回滚**：把旧版本程序放回同一位置，`~/alert/alert restart`。配置、告警文件、游标和重试队列不受影响。
 
-**卸载**（`alert-dispatch.env` 含凭据，删目录前确认是否保留）：
+**卸载**（配置目录里含凭据，删目录前确认是否保留）：
 
 ```sh
-systemctl --user disable --now alert-dispatch.timer
-rm -f ~/.config/systemd/user/alert-dispatch.service ~/.config/systemd/user/alert-dispatch.timer ~/.config/systemd/user/exit-alert@.service
-systemctl --user daemon-reload
-rm -rf ~/standeside-alert
+~/alert/alert uninstall        # 停止、取消开机启动、删除 alert.service 单元
+rm -rf ~/alert                 # 不再需要配置和程序时
 ```
 
-注册过系统级 exit-alert 时，再执行 `sudo rm -f /etc/systemd/system/exit-alert@.service && sudo systemctl daemon-reload`，并删掉各服务里的 `OnFailure=exit-alert@%n.service`。告警目录 `/var/log/alerts` 和 linger 默认保留，需要时用 `sudo rm -rf /var/log/alerts`、`sudo loginctl disable-linger <用户>` 撤销。
+`alert uninstall` 保留配置目录、告警文件、游标和重试队列；确认不要了再手工删除。告警目录和 linger 默认保留，需要时用 `sudo rm -rf /var/log/alerts`、`sudo loginctl disable-linger <用户>` 撤销。
+
+注册过系统级 exit-alert 时，再执行 `sudo rm -f /etc/systemd/system/exit-alert@.service && sudo systemctl daemon-reload`，并删掉各服务里的 `OnFailure=exit-alert@%n.service`。
 
 ## 9. 故障排查
 
 ```sh
-systemctl --user status alert-dispatch.service --no-pager
-journalctl --user -u alert-dispatch.service -n 50 --no-pager
+systemctl --user status alert.service --no-pager
+journalctl --user -u alert.service -n 50 --no-pager
 ```
 
-`journalctl --user` 没有日志时用 `sudo journalctl _SYSTEMD_USER_UNIT=alert-dispatch.service -n 50`。
+`journalctl --user` 没有日志时用 `sudo journalctl _SYSTEMD_USER_UNIT=alert.service -n 50`。
 
 | 现象 | 处理 |
 | ---- | ---- |
 | `Failed to connect to bus` | 以部署用户直接 SSH 登录，不要经 `su`/`sudo -u` 切换 |
-| `FAIL need: sudo ...` | 请有权限的人执行打印出的命令，再重跑 `install.sh` 或 `push.sh` |
-| `push.sh: working tree has uncommitted changes` | 开发机上有未提交的改动，提交或 stash 后重跑 |
-| `git push` 报 `Working directory has unstaged changes` | 服务器上有人改了被跟踪的文件；`git -C ~/standeside-alert status` 找出来，确认后用 `git checkout -- <文件>` 还原 |
-| `git push` 报 `non-fast-forward` | 推的提交不是服务器上版本的后继（回滚或改写过历史）；确认后加 `FORCE=1` |
-| 退出登录后定时器停止 | linger 未开启，见第 2 步 |
-| `status=203/EXEC` 或 `Exec format error` | 包的架构与服务器不符，或安装目录不叫 `~/standeside-alert` |
-| `ALERT_xxx is required for channel` | 渠道变量未填，见第 5 步 |
-| `dial tcp` / `i/o timeout` | 服务器出不了网；在 env 里加 `HTTPS_PROXY=...` |
-| `x509: certificate signed by unknown authority` | 安装系统 `ca-certificates`；代理的根证书用 `SSL_CERT_FILE=<路径>` 写进 env |
+| `FAIL`/`run this once by hand: sudo ...` | 请有权限的人执行打印出的命令（建告警目录或开 linger），再重跑 `alert install` |
+| 状态文件报 `not a versioned state file` | 旧版状态文件，见第 6 节的迁移说明 |
+| 退出登录后服务停止 | linger 未开启：`sudo loginctl enable-linger <用户>`，或重跑 `alert install` |
+| `status=203/EXEC` 或 `Exec format error` | 程序架构与服务器不符，或安装后挪动了程序位置（重新 `alert install`） |
+| `another alert sender already holds ...` | 已有一个发送方在读同一个告警文件（多半是手工跑的前台实例）；停掉多余的那个 |
+| `configuration ...` 加文件名和条目 | 配置校验失败：按报错修好对应文件；服务会继续用上一份有效配置 |
+| 网页打不开 / install 提示 web 未回答 | 端口被占用：改 `settings.json` 的 `web_listen` 或 `ALERT_WEB_LISTEN` 后 `alert restart`；发送不受影响 |
+| `dial tcp` / `i/o timeout` | 服务器出不了网；给服务环境加 `HTTPS_PROXY=...`（`systemctl --user set-environment HTTPS_PROXY=...` 后 `alert restart`，或写进 unit 的 drop-in） |
+| `x509: certificate signed by unknown authority` | 安装系统 `ca-certificates`；代理的根证书用 `SSL_CERT_FILE=<路径>` 写进服务环境 |
 | `feishu rejected` 含 `19021` 或 `sign match fail` | 签名密钥错误，或服务器时钟偏差超过 1 小时 |
-| 写入方 `Permission denied` | 告警文件不是 0666：执行一次 `systemctl --user start alert-dispatch.service` 修复 |
-| 告警文件属于 root | `sudo chown "$(id -un)" /var/log/alerts/alerts.ndjson`，再手动跑一次发送方 |
-| 反复失败后 `giving up on a line` | 渠道拒收该行，常见于消息过长；调小 `ALERT_MAX_MSG_BYTES` |
-| `.alert-dispatch.state` 被删 | 从告警文件开头重发一遍，无需处理 |
+| 写入方 `Permission denied` | 告警文件不是 0666：执行一次 `~/alert/alert restart`（发送方会把模式修回来） |
+| 告警文件属于 root | `sudo chown "$(id -un)" /var/log/alerts/alerts.ndjson`，再 `alert restart` |
+| 反复失败后 `giving up` | 渠道持续拒收，重试到上限后放弃并记日志；修好渠道后新告警照常 |
+| `.alert-dispatch.state` 被删 | 从告警文件开头重读（历史会重发）；无其他需处理项 |
