@@ -12,6 +12,7 @@
   {
     "type": "window_burst",
     "name": "ws_down_many",
+    "original": "keep",
     "when": "pair.rule=\"ws_down\"",
     "window": "5m",
     "threshold": 3,

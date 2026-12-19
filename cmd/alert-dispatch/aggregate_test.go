@@ -143,7 +143,7 @@ func TestCountDerivedGoesThroughRules(t *testing.T) {
 func TestKeptOriginalComesBeforeDerived(t *testing.T) {
 	s := &stub{name: "file"}
 	setup(t, 10, s)
-	loadAggregatesFile(t, `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","threshold":3}]`)
+	loadAggregatesFile(t, `[{"type":"window_burst","name":"burst","when":"kind=\"f\"","original":"keep","threshold":3}]`)
 
 	lines := []string{
 		`{"ts":"2026-12-04T05:00:00Z","kind":"f"}`,

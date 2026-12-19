@@ -525,9 +525,8 @@ func validPath(p string) bool {
 // burstDef and pairDef are one rule with its defaults filled in. They are
 // marshalled in this field order, so two files that mean the same thing produce
 // the same def and a changed definition is visible as a different string.
-// enabled is left out while true, so the def of a rule that was never disabled
-// is the same string an older state file carries; a disabled rule carries
-// "enabled": false, which alone makes its state reset.
+// Enabled is present for active rules and omitted for disabled rules in
+// this internal comparison key. Either transition changes the key.
 type burstDef struct {
 	Type       string          `json:"type"`
 	Name       string          `json:"name"`
