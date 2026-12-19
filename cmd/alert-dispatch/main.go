@@ -10,6 +10,12 @@
 // alert-dispatch --web [addr] serves the configuration page. The address is the
 // flag, else ALERT_WEB_LISTEN, else 127.0.0.1:8099. A loopback listen checks Host
 // and needs no token; any other listen requires ALERT_WEB_TOKEN.
+//
+// This same main package is the unified alert entry of v0.3.0: under the
+// published program name alert, entry.go dispatches the whole surface
+// (serve, web, install/start/stop/restart/status/uninstall, and the write
+// commands of internal/cli). Under the name alert-dispatch everything above
+// behaves exactly as it always did.
 package main
 
 import (
@@ -24,6 +30,7 @@ import (
 
 	"standeside-alert/internal/aggregate"
 	"standeside-alert/internal/channel"
+	"standeside-alert/internal/cli"
 	"standeside-alert/internal/envfile"
 )
 
@@ -228,27 +235,42 @@ func mark(line string) string {
 
 // ---------------------------------------------------------------- main
 
+// main dispatches on the program name. Built (or renamed) alert-dispatch the
+// binary keeps the pre-unification behaviour of legacyMain exactly — a bare
+// run is one dispatch round, --test/--preview/--replay/--web are the internal
+// helpers — so timers, scripts and the old tests keep working. Under any
+// other name, the published one being alert, the unified entry of entry.go
+// runs.
 func main() {
-	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "-version") {
+	channel.Version = version
+	os.Exit(entryMain(os.Args, cli.Streams{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}))
+}
+
+// legacyMain is the dispatch of the dispatcher binary as it was before the
+// unified entry, unchanged. It still exits the process directly, the way it
+// always did.
+func legacyMain(argv []string) int {
+	args := argv[1:]
+	if len(args) > 0 && (args[0] == "--version" || args[0] == "-version") {
 		fmt.Println("alert-dispatch", version)
-		return
+		return 0
 	}
 	channel.Version = version
 	// --web reads its env file first, so it fills these in further down.
-	if len(os.Args) < 2 || os.Args[1] != "--web" {
+	if len(args) == 0 || args[0] != "--web" {
 		applyConfigDir(false, configRulesKey, configAggsKey)
 	}
 	loadConfig()
-	if len(os.Args) > 1 && os.Args[1] == "--test" {
-		os.Exit(sendTest(strings.Join(os.Args[2:], " ")))
+	if len(args) > 0 && args[0] == "--test" {
+		os.Exit(sendTest(strings.Join(args[1:], " ")))
 	}
-	if len(os.Args) > 1 && os.Args[1] == "--preview" {
-		os.Exit(preview(strings.Join(os.Args[2:], " "), os.Stdin, os.Stdout, os.Stderr))
+	if len(args) > 0 && args[0] == "--preview" {
+		os.Exit(preview(strings.Join(args[1:], " "), os.Stdin, os.Stdout, os.Stderr))
 	}
-	if len(os.Args) > 1 && os.Args[1] == "--replay" {
-		os.Exit(replayMain(os.Args[2:]))
+	if len(args) > 0 && args[0] == "--replay" {
+		os.Exit(replayMain(args[1:]))
 	}
-	if len(os.Args) > 1 && os.Args[1] == "--web" {
+	if len(args) > 0 && args[0] == "--web" {
 		applyConfigDir(false, configEnvKey)
 		if err := applyWebEnvFile(); err != nil {
 			logf("%v", err)
@@ -258,12 +280,12 @@ func main() {
 		// The file may have supplied the variables loadConfig already read.
 		loadConfig()
 		addr := ""
-		if len(os.Args) > 2 {
-			addr = os.Args[2]
+		if len(args) > 1 {
+			addr = args[1]
 		}
 		os.Exit(serveWeb(webListen(addr)))
 	}
-	os.Exit(run())
+	return run()
 }
 
 // testLine is the one line --test sends. msg empty is the stock text.

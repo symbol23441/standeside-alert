@@ -30,6 +30,9 @@ func TestResolvedDefaults(t *testing.T) {
 	if !r.Rotate || !r.Compress || r.MinIntervalMs != 0 || r.TZ != "" || r.WebToken != "" {
 		t.Fatalf("flags and empties: %+v", r)
 	}
+	if !r.Web {
+		t.Fatal("web defaults to on")
+	}
 }
 
 // A set field wins over the default, and an environment variable wins over
@@ -72,6 +75,25 @@ func TestResolvedOverrides(t *testing.T) {
 	r = Settings{}.Resolved(getenvOf(map[string]string{"ALERT_BATCH_MAX": "many"}))
 	if r.BatchMax != 500 {
 		t.Fatalf("garbage env value applied: %d", r.BatchMax)
+	}
+}
+
+// web turns the serve-mode page off; only the value 0 in the environment
+// does the same there, and the environment wins over the file.
+func TestResolvedWebOnOff(t *testing.T) {
+	off := false
+	if (Settings{Web: &off}).Resolved(getenvOf(nil)).Web {
+		t.Fatal("web: false in settings.json still resolved to on")
+	}
+	env := map[string]string{"ALERT_WEB": "1"}
+	if !(Settings{Web: &off}).Resolved(getenvOf(env)).Web {
+		t.Fatal("ALERT_WEB=1 did not win over the file")
+	}
+	if (Settings{}).Resolved(getenvOf(map[string]string{"ALERT_WEB": "0"})).Web {
+		t.Fatal("ALERT_WEB=0 did not turn the web off")
+	}
+	if !(Settings{}).Resolved(getenvOf(map[string]string{"ALERT_WEB": "anything"})).Web {
+		t.Fatal("only 0 turns the web off, as with the other on/off fields")
 	}
 }
 

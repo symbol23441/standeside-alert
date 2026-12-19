@@ -14,6 +14,7 @@ import (
 const (
 	defaultAlertsFile  = "/var/log/alerts/alerts.ndjson"
 	defaultWebListen   = "127.0.0.1:8099"
+	defaultWebOn       = true
 	defaultBatchMax    = 500
 	defaultMinInterval = 0
 	defaultFailAlert   = 10
@@ -43,6 +44,7 @@ type Settings struct {
 	SentLog            *string `json:"sent_log,omitempty"`              // ALERT_SENT_LOG
 	WebListen          *string `json:"web_listen,omitempty"`            // ALERT_WEB_LISTEN
 	WebToken           *string `json:"web_token,omitempty"`             // ALERT_WEB_TOKEN
+	Web                *bool   `json:"web,omitempty"`                   // ALERT_WEB; serve starts the web unless it is off
 	TZ                 *string `json:"tz,omitempty"`                    // ALERT_TZ
 	BatchMax           *int    `json:"batch_max,omitempty"`             // ALERT_BATCH_MAX
 	MinIntervalMs      *int    `json:"min_interval_ms,omitempty"`       // ALERT_MIN_INTERVAL_MS
@@ -69,6 +71,7 @@ type Resolved struct {
 	SentLog            string
 	WebListen          string
 	WebToken           string
+	Web                bool
 	TZ                 string
 	BatchMax           int
 	MinIntervalMs      int
@@ -93,6 +96,7 @@ func (s Settings) Resolved(getenv func(string) string) Resolved {
 	r.SentLog = s.str(getenv, "ALERT_SENT_LOG", s.SentLog, filepath.Join(filepath.Dir(r.AlertsFile), sentLogName))
 	r.WebListen = s.str(getenv, "ALERT_WEB_LISTEN", s.WebListen, defaultWebListen)
 	r.WebToken = s.str(getenv, "ALERT_WEB_TOKEN", s.WebToken, "")
+	r.Web = s.onOff(getenv, "ALERT_WEB", s.Web, defaultWebOn)
 	r.TZ = s.str(getenv, "ALERT_TZ", s.TZ, "")
 	r.BatchMax = s.num(getenv, "ALERT_BATCH_MAX", s.BatchMax, defaultBatchMax)
 	r.MinIntervalMs = s.num(getenv, "ALERT_MIN_INTERVAL_MS", s.MinIntervalMs, defaultMinInterval)
