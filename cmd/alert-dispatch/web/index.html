@@ -30,14 +30,16 @@
   header .in { max-width: 1480px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
   header h1 { font-size: 16px; margin: 0; font-weight: 600; }
   header .sub { color: var(--muted); font-size: 12px; }
+  header .sp { flex: 1; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .banner { max-width: 1480px; margin: 12px auto -6px; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-size: 13px; white-space: pre-wrap; }
 
   main { padding: 20px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
   .stack { display: grid; gap: 20px; }
 
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-  .card > .hd { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .card > .hd { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .card > .hd h2 { font-size: 14px; margin: 0; font-weight: 600; }
   .card > .hd .hint { color: var(--muted); font-size: 12px; }
   .card > .hd .sp { flex: 1; }
@@ -50,113 +52,102 @@
   button.primary:hover:not(:disabled) { filter: brightness(1.08); color: #fff; }
   button.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
   button.icon { padding: 3px 8px; color: var(--muted); }
-  button.link { border: 0; background: none; padding: 0; color: var(--accent); }
-  button.link:hover { text-decoration: underline; }
 
   input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 7px; padding: 5px 9px; outline: none; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   textarea { width: 100%; resize: vertical; }
   textarea.code { font-size: 13px; line-height: 1.55; background: var(--code-bg); }
 
-  /* rules */
-  #rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-  .rule { border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: var(--panel); }
-  .rule.filter { border-left: 3px solid var(--warn); }
-  .rule.render { border-left: 3px solid var(--accent); }
-  .rule .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-  .num { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
-  .rule .top .sp { flex: 1; }
   .label { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
-  .cond { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1.3fr) auto; gap: 6px; margin-bottom: 6px; }
-  .cond input.field { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .cond select { text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .any { color: var(--muted); font-size: 12px; margin: 0 0 6px; }
-  .and { font-size: 11px; font-weight: 600; color: var(--accent); margin: -2px 0 4px 10px; letter-spacing: .05em; }
-  .then { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .num { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
   .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; padding: 4px 12px; }
   .seg button + button { border-left: 1px solid var(--line-strong); }
   .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .seg button.on.filter { background: var(--warn-soft); color: var(--warn); }
-  .then.targets { margin-top: 6px; padding-top: 0; border-top: 0; }
   .chip { font-size: 12px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 10px; cursor: pointer; user-select: none; }
   .chip:hover { border-color: var(--accent); }
   .chip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
   .chip.gone { text-decoration: line-through; color: var(--danger); }
-  .rawnote { font-size: 12px; color: var(--warn); margin-bottom: 6px; }
+  .badge { font-size: 12px; border-radius: 999px; padding: 1px 10px; border: 1px solid var(--line); background: var(--bg); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .badge.bad { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .badge.render { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .badge.filter { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
   .empty { color: var(--muted); text-align: center; padding: 24px 0; border: 1px dashed var(--line-strong); border-radius: 9px; }
+  .note { color: var(--muted); padding: 16px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 9px; margin-bottom: 14px; }
   .foot { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
   .foot .sp { flex: 1; }
   .dirty { font-size: 12px; color: var(--warn); display: none; }
   .dirty.on { display: inline; }
   .tail { margin-top: 12px; font-size: 12px; color: var(--muted); }
-
-  /* templates */
-  .tpl { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; }
-  @media (max-width: 560px) { .tpl { grid-template-columns: 1fr; } }
-  #list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; align-content: start; }
-  #list button { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #list button:hover { background: var(--bg); color: var(--text); }
-  #list button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  .newtpl { display: flex; gap: 6px; margin-top: 8px; }
-  .newtpl input { min-width: 0; flex: 1; font-size: 13px; }
-  .editor-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .editor-head code { font-size: 13px; font-weight: 600; }
-  .editor-head .sp { flex: 1; }
-  #text { min-height: 190px; }
-  .help { font-size: 12px; color: var(--muted); margin-top: 8px; }
-  .help code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
+  .tail code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
   .placeholder { color: var(--muted); padding: 40px 0; text-align: center; }
 
-  /* preview */
-  #alert { min-height: 96px; }
-  .pv-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  .pv-actions .hint { font-size: 12px; color: var(--muted); }
-  .result { margin-top: 14px; display: none; }
-  .result.on { display: block; }
-  .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-  .badge { font-size: 12px; border-radius: 999px; padding: 1px 10px; border: 1px solid var(--line); background: var(--bg); }
-  .badge.render { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-  .badge.filter { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
-  .badge.raw { background: var(--bg); color: var(--muted); }
-  .send-results { margin-top: 10px; display: grid; gap: 4px; font-size: 12px; }
-  .send-results .ok { color: var(--ok); }
-  .send-results .err { color: var(--danger); }
-  .send-results .skip { color: var(--muted); }
-  .reason { font-size: 12px; color: var(--warn); margin-bottom: 8px; }
-  .bubble { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 13px; }
-  .bubble.none { color: var(--muted); font-style: italic; font-family: inherit; }
+  /* shell: sidebar + pages */
+  .shell { max-width: 1480px; margin: 0 auto; display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: start; }
+  nav#nav { position: sticky; top: 49px; padding: 20px 0 20px 20px; display: grid; gap: 4px; }
+  nav#nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--text); text-decoration: none; cursor: pointer; position: relative; }
+  nav#nav a small { display: block; font-size: 11.5px; color: var(--muted); }
+  nav#nav a em { position: absolute; top: 8px; right: 10px; font-style: normal; font-size: 10.5px; color: var(--danger); background: var(--danger-soft); border-radius: 999px; padding: 0 6px; }
+  nav#nav a:hover { background: var(--panel); }
+  nav#nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav#nav a.on small { color: var(--accent); font-weight: 400; }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: 1fr; }
+    nav#nav { position: static; display: flex; flex-wrap: wrap; padding: 12px 20px 0; }
+    nav#nav a small, nav#nav a em { display: none; }
+  }
+  .page { display: none; }
+  .page.on { display: block; }
+  .col { max-width: 900px; padding: 20px; display: grid; gap: 20px; }
+
+  /* shared condition editor */
+  .cond-ed { margin-bottom: 4px; }
+  .cond-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .cond-note { font-size: 12px; color: var(--warn); }
+  .cond { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1.3fr) auto; gap: 6px; margin-bottom: 6px; }
+  .cond input.field { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .cond select { text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .any { color: var(--muted); font-size: 12px; margin: 0 0 6px; }
+  .and { font-size: 11px; font-weight: 600; color: var(--accent); margin: -2px 0 4px 10px; letter-spacing: .05em; }
+  .cond-ed textarea { min-height: 52px; }
 
   /* channels */
-  #channels { display: none; }
-  #channels.on { display: block; }
-  .chan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .chan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
-  .chan-row .title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .chan-row .zh { font-weight: 600; }
-  .chan-row .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
-  .chan-row .state { font-size: 12px; border-radius: 999px; padding: 0 8px; }
-  .chan-row .state.ok { background: var(--ok-soft); color: var(--ok); }
-  .chan-row .state.bad { background: var(--danger-soft); color: var(--danger); }
-  .chan-row .sp { flex: 1; }
-  .chan-row .used { font-size: 12px; color: var(--muted); }
-  .chan-row .test-result { flex-basis: 100%; }
+  .then { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .then.targets { margin-top: 6px; padding-top: 0; border-top: 0; }
+  #chan-list, #bk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .chan-card { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 9px; padding: 12px; background: var(--panel); }
+  .chan-card.off { border-left-color: var(--line-strong); opacity: .75; }
+  .chan-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .chan-top .title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .chan-top .zh { font-weight: 600; }
+  .chan-top .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .chan-top .sp { flex: 1; }
+  .chan-sub { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+  .test-result { font-size: 12px; white-space: pre-wrap; margin-top: 6px; }
   .test-result:empty { display: none; }
+  .test-result.ok { color: var(--ok); }
+  .test-result.err { color: var(--danger); }
 
   dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--text); width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
   dialog::backdrop { background: rgba(15, 18, 24, .45); }
   dialog .hd { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
   dialog .hd h2 { font-size: 15px; margin: 0; font-weight: 600; }
   dialog .hd .sp { flex: 1; }
-  dialog .bd { padding: 16px; display: grid; gap: 12px; overflow: auto; max-height: calc(100vh - 170px); }
-  dialog .ft { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
-  dialog .ft .sp { flex: 1; }
-  dialog .err { font-size: 12px; color: var(--danger); white-space: pre-wrap; }
+  dialog .bd { padding: 16px; display: grid; gap: 12px; overflow: auto; max-height: calc(100vh - 190px); }
+  dialog .ft { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  dialog .ft .err { font-size: 12px; color: var(--danger); white-space: pre-wrap; }
   .pick-group .gname { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   .pick-group .opts { display: flex; flex-wrap: wrap; gap: 8px; }
   .pick-group .opts button { display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 120px; padding: 6px 12px; }
   .pick-group .opts button small { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
   .shared { font-size: 12px; color: var(--muted); }
+  .frm-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+  .frm-top .nm { display: flex; align-items: center; gap: 8px; }
+  .frm-top .nm input { flex: 1; min-width: 0; }
+  .frm-top .ck { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
 
   .var { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 8px; align-items: center; }
   @media (max-width: 720px) { .var { grid-template-columns: 1fr; } }
@@ -167,51 +158,52 @@
   .var .in input { flex: 1; min-width: 0; }
   .var.missing .meta code { color: var(--danger); }
   .var .req { font-size: 11px; color: var(--danger); margin-left: 6px; }
-  .test-result { font-size: 12px; white-space: pre-wrap; }
-  .test-result.ok { color: var(--ok); }
-  .test-result.err { color: var(--danger); }
+  .var .env { font-size: 11px; color: var(--warn); margin-left: 6px; }
 
+  /* guide */
+  .gd-path { font-size: 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
+  .gd-path code { word-break: break-all; }
+  .ex { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .ex-hd { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .ex-hd b { font-size: 13px; }
+  .ex-hd .sp { flex: 1; }
+  .ex pre { margin: 0; padding: 12px; background: var(--code-bg); white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.55; }
 
-  /* shell: sidebar + pages */
-  .shell { max-width: 1480px; margin: 0 auto; display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: start; }
-  nav#nav { position: sticky; top: 49px; padding: 20px 0 20px 20px; display: grid; gap: 4px; }
-  nav#nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--text); text-decoration: none; cursor: pointer; }
-  nav#nav a small { display: block; font-size: 11.5px; color: var(--muted); }
-  nav#nav a:hover { background: var(--panel); }
-  nav#nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  nav#nav a.on small { color: var(--accent); font-weight: 400; }
-  @media (max-width: 860px) {
-    .shell { grid-template-columns: 1fr; }
-    nav#nav { position: static; display: flex; padding: 12px 20px 0; }
-    nav#nav a small { display: none; }
-  }
-  .page { display: none; }
-  .page.on { display: block; }
-  .col { max-width: 900px; padding: 20px; display: grid; gap: 20px; }
-  .note { color: var(--muted); padding: 24px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 9px; }
+  /* rules */
+  #rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .rule { border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: var(--panel); }
+  .rule.filter { border-left: 3px solid var(--warn); }
+  .rule.render { border-left: 3px solid var(--accent); }
+  .rule .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .rule .top .sp { flex: 1; }
+  .rawnote { font-size: 12px; color: var(--warn); margin-bottom: 6px; }
 
-  /* basic settings */
-  .set { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 6px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .set:last-child { border-bottom: 0; }
-  @media (max-width: 620px) { .set { grid-template-columns: 1fr; } }
-  .set .name { font-weight: 600; }
-  .set .name code { font-weight: 400; font-size: 11.5px; color: var(--muted); margin-left: 8px; }
-  .q { position: relative; display: inline-block; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--line-strong); color: var(--muted); font-size: 11px; font-weight: 400; line-height: 14px; text-align: center; cursor: help; vertical-align: 1px; outline: none; }
-  .q:hover, .q:focus { border-color: var(--accent); color: var(--accent); }
-  .q::after { content: attr(data-tip); display: none; position: absolute; z-index: 6; left: -8px; top: 22px; width: max-content; max-width: min(340px, 70vw); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--panel); font-size: 12px; font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
-  .q:hover::after, .q:focus::after { display: block; }
-  .set .in { display: flex; align-items: center; gap: 6px; }
-  .set .in input, .set .in select { flex: 1; min-width: 0; }
-  .set .in .unit { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .set.changed .name::after { content: " ●"; color: var(--warn); }
-  details.adv > summary { cursor: pointer; padding: 14px 16px; font-weight: 600; list-style: none; }
-  details.adv > summary::before { content: "▸ "; color: var(--muted); }
-  details.adv[open] > summary::before { content: "▾ "; }
-  details.adv > summary .hint { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
-  details.adv .bd { padding: 0 16px 8px; }
-  .fixed { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
-  .fixed code { word-break: break-all; }
-  .fixed > div, .fixed > code { margin-bottom: 8px; }
+  /* templates */
+  .tpl { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 560px) { .tpl { grid-template-columns: 1fr; } }
+  #tpl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; align-content: start; }
+  #tpl-list button { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tpl-list button:hover { background: var(--bg); color: var(--text); }
+  #tpl-list button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .newtpl { display: flex; gap: 6px; margin-top: 8px; }
+  .newtpl input { min-width: 0; flex: 1; font-size: 13px; }
+  .editor-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .editor-head code { font-size: 13px; font-weight: 600; }
+  .editor-head .sp { flex: 1; }
+  #text { min-height: 190px; }
+  .help { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .help code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
+
+  /* preview */
+  #alert { min-height: 96px; }
+  .pv-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .pv-actions .hint { font-size: 12px; color: var(--muted); }
+  .result { margin-top: 14px; display: none; }
+  .result.on { display: block; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .reason { font-size: 12px; color: var(--warn); margin-bottom: 8px; }
+  .bubble { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 13px; }
+  .bubble.none { color: var(--muted); font-style: italic; font-family: inherit; }
 
   /* aggregates */
   #aggs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
@@ -235,6 +227,48 @@
   #agg-out { margin-top: 12px; display: none; }
   #agg-out.on { display: block; }
 
+  /* basic settings */
+  .set { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 6px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .set:last-child { border-bottom: 0; }
+  @media (max-width: 620px) { .set { grid-template-columns: 1fr; } }
+  .set .name { font-weight: 600; }
+  .set .name code { font-weight: 400; font-size: 11.5px; color: var(--muted); margin-left: 8px; }
+  .q { position: relative; display: inline-block; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--line-strong); color: var(--muted); font-size: 11px; font-weight: 400; line-height: 14px; text-align: center; cursor: help; vertical-align: 1px; outline: none; }
+  .q:hover, .q:focus { border-color: var(--accent); color: var(--accent); }
+  .q::after { content: attr(data-tip); display: none; position: absolute; z-index: 6; left: -8px; top: 22px; width: max-content; max-width: min(340px, 70vw); padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--panel); font-size: 12px; font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+  .q:hover::after, .q:focus::after { display: block; }
+  .set .in { display: flex; align-items: center; gap: 6px; }
+  .set .in input, .set .in select { flex: 1; min-width: 0; }
+  .set .in .unit { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .set .in .env { font-size: 12px; color: var(--warn); white-space: nowrap; }
+  .set.changed .name::after { content: " ●"; color: var(--warn); }
+  details.adv > summary { cursor: pointer; padding: 14px 16px; font-weight: 600; list-style: none; }
+  details.adv > summary::before { content: "▸ "; color: var(--muted); }
+  details.adv[open] > summary::before { content: "▾ "; }
+  details.adv > summary .hint { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+  details.adv .bd { padding: 0 16px 8px; }
+  details.adv + details.adv { border-top: 1px solid var(--line); }
+  .fixed { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
+  .fixed code { word-break: break-all; }
+  .fixed > div, .fixed > code { margin-bottom: 8px; }
+
+  /* transfer: export / import / backups */
+  .xrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .xrow:last-child { border-bottom: 0; }
+  .xrow .xhint { font-size: 12px; color: var(--muted); }
+  .xrow input[type=file] { font-size: 12.5px; }
+  .imp-line { font-size: 13px; margin: 4px 0; }
+  .imp-line b { font-weight: 600; }
+  .imp-line.warn { color: var(--warn); }
+  .imp-line.bad { color: var(--danger); }
+  .imp-box { margin-top: 10px; border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: var(--bg); }
+  .bk { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+  .bk .bk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .bk .bk-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 600; }
+  .bk .bk-sum { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .bk .bk-top .sp { flex: 1; }
+  .bk-panel { margin-top: 10px; }
+
   /* toast */
   #toast { position: fixed; right: 20px; bottom: 20px; max-width: min(520px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 9px; font-size: 13px; white-space: pre-wrap; box-shadow: 0 6px 24px rgba(0,0,0,.18); opacity: 0; transform: translateY(8px); transition: .18s; pointer-events: none; z-index: 10; }
   #toast.on { opacity: 1; transform: none; pointer-events: auto; }
@@ -247,52 +281,48 @@
   <span class="dot"></span>
   <h1>告警配置</h1>
   <span class="sub" id="sub"></span>
+  <span class="sp"></span>
+  <span class="sub" id="meta"></span>
 </div></header>
+
+<div class="banner" id="reload-banner" hidden></div>
 
 <div class="shell">
 <nav id="nav">
-  <a data-page="basic">基础配置<small>时区、重试、轮转</small></a>
-  <a data-page="notify">渠道与规则<small>发到哪里、发什么</small></a>
+  <a data-page="notify">通知渠道<em>必选</em><small>发到哪里</small></a>
+  <a data-page="rules">分发规则与消息模板<small>发什么、发给谁</small></a>
   <a data-page="aggregate">聚合告警<small>超限、计数、配对</small></a>
+  <a data-page="basic">基础配置<small>参数、导入导出、历史</small></a>
 </nav>
 <div>
 
-<div class="page" id="page-basic"><div class="col">
-  <div class="note" id="set-none" hidden>没有找到配置文件：用 ALERT_CONFIG_DIR 指向配置目录后再启动网页（见 README）。</div>
-  <section class="card" id="set-common" hidden>
-    <div class="hd"><h2>常用</h2><span class="hint">留空就用默认值；保存后下一轮发送生效</span><span class="sp"></span><span class="dirty" id="set-dirty">● 未保存</span></div>
-    <div class="bd" id="set-common-bd"></div>
-  </section>
-  <section class="card" id="set-adv" hidden>
-    <details class="adv"><summary>重试<span class="hint">渠道发送失败后怎么重试</span></summary><div class="bd" id="set-retry-bd"></div></details>
-    <details class="adv" style="border-top:1px solid var(--line)"><summary>告警文件轮转<span class="hint">文件多大换新的、旧的留多久</span></summary><div class="bd" id="set-rotate-bd"></div></details>
-  </section>
-  <div class="foot" id="set-foot" hidden style="margin-top:0">
-    <span class="sp"></span>
-    <button id="set-reload" type="button">撤销修改</button>
-    <button id="set-save" type="button" class="primary">保存基础配置</button>
-  </div>
-  <section class="card" id="set-fixed" hidden>
-    <div class="hd"><h2>只读</h2><span class="hint">这几项不在页面上改</span></div>
-    <div class="bd"><div class="fixed" id="set-fixed-bd"></div></div>
+<div class="page" id="page-notify"><div class="col">
+  <section class="card">
+    <div class="hd"><h2>通知渠道</h2><span class="hint">告警发到这些地方；保存后下一轮发送生效</span><span class="sp"></span>
+      <button id="guide-btn" type="button">接入指南</button>
+      <button id="add-channel" type="button" class="primary">＋ 添加渠道</button></div>
+    <div class="bd">
+      <div class="note" id="notify-hint" hidden></div>
+      <ul id="chan-list"></ul>
+    </div>
   </section>
 </div></div>
 
-<div class="page" id="page-notify">
+<dialog id="chan-dialog">
+  <div class="hd"><h2 id="cd-title"></h2><span class="sp"></span><button type="button" class="icon" id="cd-close" title="关闭">✕</button></div>
+  <div class="bd" id="cd-body"></div>
+  <div class="ft"><button type="button" id="cd-test">测试</button><span class="sp"></span><span class="err" id="cd-err"></span><button type="button" id="cd-back">上一步</button><button type="button" id="cd-cancel">取消</button><button type="button" class="primary" id="cd-save">保存</button></div>
+</dialog>
+
+<dialog id="guide-dialog">
+  <div class="hd"><h2>接入指南</h2><span class="sp"></span><button type="button" class="icon" id="gd-close" title="关闭">✕</button></div>
+  <div class="bd" id="gd-body"></div>
+</dialog>
+
+<div class="page" id="page-rules">
 <main>
-  <section class="card" id="channels" style="grid-column: 1 / -1">
-    <div class="hd"><h2>渠道</h2><span class="hint">告警发到这些地方；保存后下一轮发送生效</span><span class="sp"></span><button id="add-channel" type="button" class="primary">＋ 新增渠道</button></div>
-    <div class="bd">
-      <ul class="chan-list" id="chan-list"></ul>
-    </div>
-  </section>
-  <dialog id="chan-dialog">
-    <div class="hd"><h2 id="cd-title"></h2><span class="sp"></span><button type="button" class="icon" id="cd-close" title="关闭">✕</button></div>
-    <div class="bd" id="cd-body"></div>
-    <div class="ft"><span class="err" id="cd-err"></span><span class="sp"></span><button type="button" id="cd-back">上一步</button><button type="button" id="cd-cancel">取消</button><button type="button" class="primary" id="cd-save">保存</button></div>
-  </dialog>
   <section class="card">
-    <div class="hd"><h2>规则</h2><span class="hint">决定发什么（模板、原文或过滤）和发往哪些渠道</span><span class="sp"></span><span class="dirty" id="dirty">● 未保存</span></div>
+    <div class="hd"><h2>规则列表</h2><span class="hint">按顺序判断，第一条命中的生效；决定发什么和发往哪些渠道</span><span class="sp"></span><span class="dirty" id="dirty">● 未保存</span></div>
     <div class="bd">
       <ul id="rules"></ul>
       <div class="foot">
@@ -301,16 +331,16 @@
         <button id="reload-rules" type="button">撤销修改</button>
         <button id="save-rules" type="button" class="primary">保存规则</button>
       </div>
-      <div class="tail">一条规则里的多个条件要全部满足（并且）。要表达"或"：同一字段用正则，如 <code>kind =~ "cmd|disk_full"</code>；不同字段就拆成多条规则。条件为空的规则命中所有告警，适合放在最后做默认模板。字段不存在按空字符串比较，<code>a.b</code> 取嵌套字段，正则匹配整个值。</div>
+      <div class="tail">一条规则里的多个条件要全部满足（并且）。要表达「或」：同一字段用正则，如 <code>kind =~ "cmd|disk_full"</code>；不同字段就拆成多条规则。条件为空的规则命中所有告警，适合放在最后做默认模板。字段不存在按空字符串比较，<code>a.b</code> 取嵌套字段，正则匹配整个值。</div>
     </div>
   </section>
 
   <div class="stack">
     <section class="card">
-      <div class="hd"><h2>模板</h2><span class="hint">templates/ 目录下的文件</span></div>
+      <div class="hd"><h2>消息模板</h2><span class="hint">命中「发送」的规则用它渲染消息</span></div>
       <div class="bd tpl">
         <div>
-          <ul id="list"></ul>
+          <ul id="tpl-list"></ul>
           <div class="newtpl">
             <input id="name" placeholder="新模板名.tmpl">
             <button id="create" type="button" title="新建模板">＋</button>
@@ -321,6 +351,7 @@
           <div id="editor" hidden>
             <div class="editor-head">
               <code id="cur"></code><span class="dirty" id="tdirty">● 未保存</span><span class="sp"></span>
+              <button id="tpl-copy" type="button" title="复制成新模板">复制</button>
               <button id="del" type="button" class="danger">删除</button>
               <button id="save" type="button" class="primary">保存</button>
             </div>
@@ -335,15 +366,13 @@
     </section>
 
     <section class="card">
-      <div class="hd"><h2>预览</h2><span class="hint">按磁盘上已保存的规则和模板计算</span></div>
+      <div class="hd"><h2>消息预览</h2><span class="hint">按当前保存的规则和模板计算，不发送</span></div>
       <div class="bd">
         <textarea id="alert" class="code" spellcheck="false" placeholder='{"ts":"2026-10-09T08:00:00Z","src":"my-app","kind":"verify_failed","msg":"a.bin 校验失败"}'></textarea>
         <div class="pv-actions">
           <button id="preview" type="button" class="primary">预览</button>
-          <button id="preview-send" type="button" hidden>发送测试消息</button>
           <span class="hint">⌘/Ctrl + Enter；留空则用示例告警</span>
         </div>
-        <div class="send-results" id="send-results"></div>
         <div class="result" id="result">
           <div class="badges" id="badges"></div>
           <div class="reason" id="reason" hidden></div>
@@ -356,9 +385,8 @@
 </div>
 
 <div class="page" id="page-aggregate"><div class="col">
-  <div class="note" id="agg-none" hidden>没有找到聚合规则文件的位置：用 ALERT_CONFIG_DIR 指向配置目录后再启动网页（见 README）。</div>
-  <section class="card" id="agg-card" hidden>
-    <div class="hd"><h2>聚合规则</h2><span class="hint">在"渠道与规则"之前执行；按顺序，一条的产出只交给后面的规则</span><span class="sp"></span><span class="dirty" id="agg-dirty">● 未保存</span></div>
+  <section class="card" id="agg-card">
+    <div class="hd"><h2>聚合规则</h2><span class="hint">在分发规则之前执行；按顺序，一条的产出只交给后面的规则</span><span class="sp"></span><span class="dirty" id="agg-dirty">● 未保存</span></div>
     <div class="bd">
       <ul id="aggs"></ul>
       <div class="foot">
@@ -367,10 +395,10 @@
         <button id="agg-reload" type="button">撤销修改</button>
         <button id="agg-save" type="button" class="primary">保存聚合规则</button>
       </div>
-      <div class="tail">条件的写法和规则一样：<code>kind="ws_closed"</code>，多个条件用逗号隔开表示同时满足，<code>a.b</code> 取嵌套字段。时长写成 <code>5s</code>、<code>5m</code>、<code>1h</code>、<code>24h</code>。产出的告警 <code>kind</code> 固定为 <code>agg_&lt;类型&gt;_alert</code>，原告警在 <code>original</code> 里；后面的规则用 <code>pair.rule="规则名"</code> 这样的条件接着处理。</div>
+      <div class="tail">产出的告警 <code>kind</code> 固定为 <code>agg_&lt;类型&gt;_alert</code>，原告警在 <code>original</code> 里；后面的规则用 <code>pair.rule="规则名"</code> 这样的条件接着处理。时长写成 <code>5s</code>、<code>5m</code>、<code>1h</code>、<code>24h</code>。</div>
     </div>
   </section>
-  <section class="card" id="agg-test-card" hidden>
+  <section class="card" id="agg-test-card">
     <div class="hd"><h2>测试</h2><span class="hint">按上面编辑中的规则计算，不用先保存；不发送，也不影响线上状态</span></div>
     <div class="bd">
       <textarea id="agg-alerts" class="code" spellcheck="false" placeholder='贴一段告警，每行一条 JSON，例如&#10;{"ts":"2026-12-04T05:38:46Z","kind":"rest_request_failed","host":"dc02"}&#10;{"ts":"2026-12-04T05:39:46Z","kind":"rest_request_failed","host":"dc02"}'></textarea>
@@ -383,24 +411,61 @@
   </section>
 </div></div>
 
+<div class="page" id="page-basic"><div class="col">
+  <section class="card" id="set-common">
+    <div class="hd"><h2>运行参数</h2><span class="hint">留空就用默认值；保存后下一轮发送生效</span><span class="sp"></span><span class="dirty" id="set-dirty">● 未保存</span></div>
+    <div class="bd" id="set-common-bd"></div>
+  </section>
+  <section class="card" id="set-adv">
+    <details class="adv"><summary>重试<span class="hint">渠道发送失败后怎么重试</span></summary><div class="bd" id="set-retry-bd"></div></details>
+    <details class="adv"><summary>告警文件轮转<span class="hint">文件多大换新的、旧的留多久</span></summary><div class="bd" id="set-rotate-bd"></div></details>
+  </section>
+  <div class="foot" id="set-foot" style="margin-top:0">
+    <span class="sp"></span>
+    <button id="set-reload" type="button">撤销修改</button>
+    <button id="set-save" type="button" class="primary">保存基础配置</button>
+  </div>
+  <section class="card" id="set-fixed">
+    <div class="hd"><h2>只读</h2><span class="hint">这几项不在页面上改</span></div>
+    <div class="bd"><div class="fixed" id="set-fixed-bd"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="hd"><h2>配置管理</h2><span class="hint">导入导出整套配置；实际目录 <code id="cfg-dir"></code></span></div>
+    <div class="bd">
+      <div class="xrow"><button id="exp-full" type="button">完整导出 ZIP</button><span class="xhint">包含全部渠道密钥，下载前会再确认</span></div>
+      <div class="xrow"><button id="exp-red" type="button">脱敏导出 ZIP</button><span class="xhint">去掉声明的密钥和 URL 里的账号；自定义 Webhook 地址可能仍含 token，分享注意</span></div>
+      <div class="xrow">
+        <input type="file" id="imp-file" accept=".zip">
+        <button id="imp-preview" type="button">导入预览</button>
+        <button id="imp-apply" type="button" class="primary" disabled>确认导入</button>
+      </div>
+      <div id="imp-panel"></div>
+      <div class="tail">导入是整体覆盖：覆盖前自动把当前配置备份一份。缺凭据的渠道导入后会被停用，补上凭据再启用。</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="hd"><h2>版本历史</h2><span class="hint">每次成功变更前自动留一份，最多五份；恢复前也会先备份当前配置</span></div>
+    <div class="bd"><ul id="bk-list"></ul></div>
+  </section>
+</div></div>
+
 </div>
 </div>
 
 <div id="toast"></div>
 
 <script>
-var current = "";
-var rules = [];
-var templates = [];
-var savedRules = "[]";
-var savedText = "";
-var list = document.getElementById("list");
-var rulesEl = document.getElementById("rules");
-var text = document.getElementById("text");
-var ops = ["=", "!=", "=~", "!~"];
+var PAGES = {
+  notify: "添加、测试渠道；接入示例在「接入指南」里",
+  rules: "规则按顺序判断，第一条命中的生效；都不命中则原文发往所有启用的渠道",
+  aggregate: "把多条告警合成一条：短时间超限、定期计数、开始与结束配对",
+  basic: "运行参数、配置导入导出与版本历史"
+};
 
 function $(id) { return document.getElementById(id); }
-function show(el, s) { el.textContent = s; }
+function show(node, s) { node.textContent = s; }
 function el(tag, cls, txt) {
   var e = document.createElement(tag);
   if (cls) { e.className = cls; }
@@ -430,200 +495,72 @@ function toast(msg, bad) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { t.className = ""; }, bad ? 6000 : 2200);
 }
-function failed(r) { return r.text().then(function (t) { toast(r.status + "  " + t.trim(), true); }); }
 
-// A non-loopback listen answers 401 until the page sends X-Alert-Token. The page
-// itself loads without one, asks once, and keeps the token in localStorage.
-var TOKEN_KEY = "alert-web-token";
-function token() {
-  try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return ""; }
+// ---------------------------------------------------------------- api
+//
+// Loopback only, no token. Every write carries base, the digest the page
+// read the configuration at; a 409 answer carries the server's digest, and
+// the page reloads the section so the user can look again before saving.
+
+function api(url, opts) { return fetch(url, opts); }
+
+var digest = "";
+function setDigest(d) { if (d) { digest = d; } }
+function noteReload(err) {
+  var b = $("reload-banner");
+  if (err) { show(b, "磁盘配置有误，仍在使用上一份有效配置：" + err); b.hidden = false; }
+  else { b.hidden = true; }
 }
-function remember(value) {
-  try { localStorage.setItem(TOKEN_KEY, value); } catch (e) { /* a private window may refuse */ }
-}
-function askToken() {
-  var value = prompt("访问令牌（ALERT_WEB_TOKEN）");
-  if (value) { remember(value); }
-  return value || "";
-}
-function api(url, opts) {
-  opts = opts || {};
-  var headers = opts.headers || {};
-  var value = token();
-  if (value) { headers["X-Alert-Token"] = value; }
-  opts.headers = headers;
-  return fetch(url, opts).then(function (r) {
-    if (r.status !== 401 || opts._retried) { return r; }
-    if (!askToken()) { return r; }
-    opts._retried = true;
-    return api(url, opts);
+
+function failed(r, reload) {
+  return r.text().then(function (t) {
+    var msg = t.trim();
+    try {
+      var body = JSON.parse(t);
+      if (body && body.error) {
+        msg = body.error;
+        if (r.status === 409 && body.digest) {
+          setDigest(body.digest);
+          if (reload) { reload(); }
+          toast("配置已被其他程序修改，已重新读取最新配置；请确认后再保存", true);
+          return;
+        }
+      }
+    } catch (e) { /* not JSON: show the text as it is */ }
+    if (!msg) { msg = r.status + " 请求失败"; }
+    toast(msg, true);
   });
 }
 
-// ---------------------------------------------------------------- templates
-
-function loadTemplates() {
-  return api("/api/templates").then(function (r) { return r.json(); }).then(function (names) {
-    templates = names;
-    renderList();
-  });
-}
-
-function renderList() {
-  list.textContent = "";
-  if (templates.length === 0) {
-    list.appendChild(el("li", "any", "还没有模板"));
+function copyText(text) {
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast("已复制"); }
+    catch (e) { toast("复制失败，请手动选择", true); }
+    document.body.removeChild(ta);
   }
-  templates.forEach(function (name) {
-    var li = el("li");
-    var b = btn(name, name === current ? "on" : "", function () { open(name); }, name);
-    li.appendChild(b);
-    list.appendChild(li);
-  });
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast("已复制"); }, fallback);
+  } else { fallback(); }
 }
 
-function setEditor(name, body) {
-  current = name;
-  savedText = body;
-  text.value = body;
-  show($("cur"), name);
-  $("editor").hidden = !name;
-  $("editor-empty").hidden = !!name;
-  markTemplateDirty();
-  renderList();
+function fmtTime(s) {
+  var d = new Date(s);
+  function p(n) { return (n < 10 ? "0" : "") + n; }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
 }
 
-function markTemplateDirty() { $("tdirty").className = "dirty" + (current && text.value !== savedText ? " on" : ""); }
+// ---------------------------------------------------------------- condition editor
+//
+// Shared by dispatch rules and aggregate rules. Simple mode is field,
+// operator, value rows joined by "and"; expression mode is the match
+// engine's text as written. A condition that cannot be split into rows
+// stays in expression mode, so switching never loses what was typed.
 
-function open(name) {
-  api("/api/templates/" + encodeURIComponent(name)).then(function (r) {
-    if (!r.ok) { return failed(r); }
-    return r.text().then(function (t) { setEditor(name, t); });
-  });
-}
-
-function putTemplate(name, body, done) {
-  api("/api/templates/" + encodeURIComponent(name), { method: "PUT", body: body }).then(function (r) {
-    if (!r.ok) { return failed(r); }
-    toast("已保存模板 " + name);
-    return loadTemplates().then(function () { done(); renderRules(); });
-  });
-}
-
-function save() {
-  if (!current) { return; }
-  var body = text.value;
-  putTemplate(current, body, function () { setEditor(current, body); });
-}
-
-function create() {
-  var name = $("name").value.trim();
-  if (!name) { toast("先填模板名，如 example.tmpl", true); return; }
-  if (templates.indexOf(name) >= 0) { open(name); return; }
-  var body = "【告警】${src} / ${kind}\n${msg}\n${_rest}";
-  putTemplate(name, body, function () { $("name").value = ""; setEditor(name, body); });
-}
-
-function remove() {
-  if (!current || !confirm("删除模板 " + current + "？")) { return; }
-  var name = current;
-  api("/api/templates/" + encodeURIComponent(name), { method: "DELETE" }).then(function (r) {
-    if (!r.ok) { return failed(r); }
-    toast("已删除模板 " + name);
-    setEditor("", "");
-    return loadTemplates().then(renderRules);
-  });
-}
-
-// ---------------------------------------------------------------- preview
-
-// An empty box previews the sample alert shown as its placeholder, and keeps it
-// in the box so what was previewed stays visible and editable.
-function preview() {
-  var box = $("alert");
-  if (!box.value.trim()) { box.value = box.placeholder; }
-  api("/api/preview", { method: "POST", body: box.value }).then(function (r) {
-    return r.text().then(function (t) {
-      if (!r.ok) { toast(r.status + "  " + t.trim(), true); return; }
-      renderPreview(t);
-    });
-  });
-}
-
-// previewSend sends the alert in the box to every enabled channel the way a run
-// would, and lists each channel's outcome. Only shown with a channel section.
-function previewSend() {
-  var box = $("alert");
-  if (!box.value.trim()) { box.value = box.placeholder; }
-  if (!confirm("把这条告警按当前规则发到所有已启用的渠道（电话除外）？")) { return; }
-  preview();
-  var out = $("send-results");
-  out.textContent = "";
-  out.appendChild(el("div", "skip", "发送中…"));
-  var b = $("preview-send");
-  b.disabled = true;
-  api("/api/preview/send", { method: "POST", body: box.value }).then(function (r) {
-    b.disabled = false;
-    return r.text().then(function (t) {
-      out.textContent = "";
-      if (!r.ok) { out.appendChild(el("div", "err", r.status + "  " + t.trim())); return; }
-      var reply = JSON.parse(t);
-      if (!reply.results.length) { out.appendChild(el("div", "skip", "没有启用的渠道")); }
-      reply.results.forEach(function (x) {
-        var who = entryLabel(parseEntries(x.channel)[0] || { type: x.channel, id: 0 }) + "（" + x.channel + "）：";
-        if (x.ok) { out.appendChild(el("div", "ok", who + "已发送")); }
-        else if (x.skipped) { out.appendChild(el("div", "skip", who + x.skipped)); }
-        else { out.appendChild(el("div", "err", who + (x.error || "发送失败"))); }
-      });
-    });
-  }, function () { b.disabled = false; });
-}
-
-// renderPreview lays out the --preview text: header lines, "---", the message.
-function renderPreview(t) {
-  var cut = t.indexOf("\n---\n");
-  var head = (cut >= 0 ? t.slice(0, cut) : t).split("\n");
-  var msg = cut >= 0 ? t.slice(cut + 5).replace(/\n$/, "") : null;
-  var info = {};
-  head.forEach(function (line) {
-    var m = /^(rule|action|reason|to):\s?(.*)$/.exec(line);
-    if (m) { info[m[1]] = m[2]; }
-  });
-  var badges = $("badges");
-  badges.textContent = "";
-  var action = info.action || "raw";
-  var names = { render: "渲染", filter: "过滤，不发到群里", raw: "原样发送" };
-  badges.appendChild(el("span", "badge " + action, names[action] || action));
-  var rule = info.rule || "none";
-  if (rule === "none") {
-    badges.appendChild(el("span", "badge", "未命中规则"));
-  } else {
-    var m = /^(\d+)\s+when:\s?(.*)$/.exec(rule);
-    badges.appendChild(el("span", "badge", m ? "规则 " + m[1] + (m[2] ? "：" + m[2] : "：所有告警") : rule));
-  }
-  if (info.to) {
-    var tnames = info.to.split(",").map(function (id) {
-      id = parseInt(id, 10);
-      var e = chanEntries.filter(function (x) { return x.id === id; })[0];
-      return entryLabel(e || { type: "", id: id });
-    });
-    badges.appendChild(el("span", "badge", "发往 " + tnames.join("、")));
-  }
-  var reason = $("reason");
-  reason.hidden = !info.reason;
-  show(reason, info.reason ? "原因：" + info.reason : "");
-  var out = $("out");
-  if (msg === null) {
-    out.className = "bubble none";
-    show(out, "这条告警被过滤，不会发到任何渠道");
-  } else {
-    out.className = "bubble";
-    show(out, msg);
-  }
-  $("result").className = "result on";
-}
-
-// ---------------------------------------------------------------- rules
+var ops = ["=", "!=", "=~", "!~"];
 
 // quote is a Go/JSON double-quoted string, so " and \ round-trip.
 function quote(s) { return JSON.stringify(String(s)); }
@@ -686,24 +623,478 @@ function joinWhen(rows) {
   return rows.map(function (row) { return row.field + " " + row.op + " " + quote(row.value); }).join(", ");
 }
 
-function blankRule() {
-  return { action: "render", template: "", rows: [{ field: "kind", op: "=", value: "" }], raw: null, to: [] };
-}
+// condEditor builds the editor for one condition expression. onChange gets
+// the current expression after every keystroke; get() reads it back.
+function condEditor(expr, onChange) {
+  var rows = splitWhen(expr);
+  var mode = rows === null ? "expr" : "simple";
+  var raw = expr == null ? "" : String(expr);
+  if (rows === null) { rows = []; }
+  var node = el("div", "cond-ed");
+  var head = el("div", "cond-head");
+  var note = el("span", "cond-note");
+  var rowsBox = el("div");
+  var area = el("textarea", "code");
+  area.spellcheck = false;
+  area.placeholder = '例如 kind="down"，多个条件用逗号隔开';
+  node.appendChild(head);
+  node.appendChild(rowsBox);
 
-// A "raw" rule (send the alert as written, stop) shows as render with no
-// template: the template picker's first choice is the original JSON text.
-function ruleFrom(entry) {
-  var action = entry.action === "raw" ? "render" : (entry.action || "render");
-  var rows = splitWhen(entry.when);
-  if (rows === null) {
-    return { action: action, template: entry.template || "", rows: null, raw: entry.when || "", to: (entry.to || []).slice() };
+  function get() {
+    if (mode === "expr") { return raw.trim(); }
+    return joinWhen(rows.filter(function (row) { return row.field !== ""; }));
   }
-  return { action: action, template: entry.template || "", rows: rows, raw: null, to: (entry.to || []).slice() };
+  function emit() { onChange(get()); }
+  function render() {
+    head.textContent = "";
+    rowsBox.textContent = "";
+    show(note, "");
+    var seg = el("div", "seg");
+    [["simple", "简单"], ["expr", "表达式"]].forEach(function (m) {
+      seg.appendChild(btn(m[1], mode === m[0] ? "on" : "", function () {
+        if (mode === m[0]) { return; }
+        if (m[0] === "expr") { raw = get(); }
+        else {
+          var parsed = splitWhen(raw);
+          if (parsed === null) {
+            show(note, "这个表达式无法无损转换成简单模式，已保持表达式模式");
+            return;
+          }
+          rows = parsed;
+        }
+        mode = m[0];
+        render();
+        emit();
+      }));
+    });
+    head.appendChild(seg);
+    head.appendChild(note);
+    if (mode === "expr") {
+      area.value = raw;
+      area.oninput = function () { raw = area.value; emit(); };
+      rowsBox.appendChild(area);
+    } else {
+      var live = rows.filter(function (row) { return row.field !== ""; }).length;
+      if (live === 0) { rowsBox.appendChild(el("div", "any", "（无条件：命中所有告警）")); }
+      rows.forEach(function (row, ri) {
+        if (ri > 0) { rowsBox.appendChild(el("div", "and", "并且")); }
+        rowsBox.appendChild(condRowEditor(rows, row, ri, function () { render(); emit(); }, emit));
+      });
+      rowsBox.appendChild(btn("＋ 加条件（并且）", "link", function () {
+        rows.push({ field: "", op: "=", value: "" });
+        render();
+        emit();
+      }));
+    }
+  }
+  function condRowEditor(list, row, ri, rerender, changed) {
+    var div = el("div", "cond");
+    var field = el("input", "field");
+    field.value = row.field;
+    field.placeholder = "字段，如 kind";
+    field.oninput = function () { row.field = field.value; changed(); };
+    var op = el("select");
+    ops.forEach(function (name) {
+      var o = el("option", "", name);
+      o.value = name;
+      if (row.op === name) { o.selected = true; }
+      op.appendChild(o);
+    });
+    op.onchange = function () { row.op = op.value; changed(); };
+    var value = el("input");
+    value.value = row.value;
+    value.placeholder = row.op === "=~" || row.op === "!~" ? "正则，如 disk_.*" : "值";
+    value.oninput = function () { row.value = value.value; changed(); };
+    div.appendChild(field);
+    div.appendChild(op);
+    div.appendChild(value);
+    div.appendChild(btn("✕", "icon", function () { list.splice(ri, 1); rerender(); }, "去掉这个条件"));
+    return div;
+  }
+  render();
+  return { node: node, get: get };
 }
 
+// ---------------------------------------------------------------- info
+
+function loadInfo() {
+  return api("/api/info").then(function (r) {
+    if (!r.ok) { return; }
+    return r.json().then(function (d) {
+      show($("meta"), "主机 " + d.host + " · 配置目录 " + d.config_dir + " · 版本 " + d.version);
+      show($("cfg-dir"), d.config_dir);
+    });
+  });
+}
+
+// ---------------------------------------------------------------- channels
+//
+// Instances are cards. A card's number (#id) is what rules and previews
+// name it by: ids are stable, names may repeat, deletions are refused
+// while a rule still sends there. The add flow keeps pick-type-then-form.
+
+var CHAN_ZH = {
+  file: "本地文件", exec: "自定义命令",
+  feishu: "飞书", dingtalk: "钉钉", wecom: "企业微信", slack: "Slack", discord: "Discord",
+  teams: "Teams", googlechat: "Google Chat", telegram: "Telegram",
+  ntfy: "ntfy", gotify: "Gotify", bark: "Bark",
+  aliyunvoice: "阿里云电话", tencentvms: "腾讯云电话",
+  email: "邮件", webhook: "通用 Webhook"
+};
+function zh(name) { return CHAN_ZH[name] || name; }
+
+var chanState = null;  // last loaded channels document
+var decls = {};        // type -> declared vars for the editors
+
+function chanList() { return (chanState && chanState.channels) || []; }
+
+// rulesUsing is the 1-based numbers of the saved rules that send to id.
+function rulesUsing(id) {
+  var out = [];
+  (savedRulesList || []).forEach(function (entry, i) {
+    if (entry.action === "render" && (entry.to || []).indexOf(id) >= 0) { out.push(i + 1); }
+  });
+  return out;
+}
+
+function entryLabel(c) { return "#" + c.id + " " + (c.name || zh(c.type)); }
+
+function applyChannelsDoc(d) {
+  setDigest(d.digest);
+  noteReload(d.reload_error);
+  chanState = d;
+  decls = d.declarations || {};
+  renderChannelList();
+  renderRules();
+}
+
+function loadChannels() {
+  return api("/api/channels").then(function (r) {
+    if (!r.ok) { return failed(r, loadChannels); }
+    return r.json().then(applyChannelsDoc);
+  });
+}
+
+function renderChannelList() {
+  var list = $("chan-list");
+  var hint = $("notify-hint");
+  list.textContent = "";
+  var chs = chanList();
+  if (chs.length === 0) {
+    show(hint, "尚未接通通知：告警只会留在告警文件里。先添加一个渠道并启用，告警才能发出来。");
+    hint.hidden = false;
+  } else if (!chs.some(function (c) { return c.enabled; })) {
+    show(hint, "所有渠道都已停用：告警暂时不会发往任何地方。启用一个，或添加新的渠道。");
+    hint.hidden = false;
+  } else {
+    hint.hidden = true;
+  }
+  chs.forEach(function (c) {
+    var li = el("li", "chan-card" + (c.enabled ? "" : " off"));
+    var top = el("div", "chan-top");
+    var title = el("div", "title");
+    title.appendChild(el("span", "num", "#" + c.id));
+    title.appendChild(el("span", "zh", c.name || zh(c.type)));
+    title.appendChild(el("span", "name", c.type));
+    top.appendChild(title);
+    if (!c.enabled) { top.appendChild(el("span", "badge bad", "已停用")); }
+    var miss = (c.missing_required || []).length;
+    if (miss > 0) { top.appendChild(el("span", "badge bad", "缺 " + miss + " 项必填")); }
+    else if (c.enabled) { top.appendChild(el("span", "badge ok", "已配置")); }
+    top.appendChild(el("span", "sp"));
+    var result = el("div", "test-result");
+    top.appendChild(btn("测试", "", function () { testSaved(c, result); }, "发一条测试消息"));
+    top.appendChild(btn("编辑", "", function () { openChannel(c, false); }));
+    top.appendChild(btn("复制", "", function () { openChannel(c, true); }, "复制一份，保存时生成新编号"));
+    top.appendChild(btn(c.enabled ? "停用" : "启用", "", function () { toggleChannel(c); }));
+    top.appendChild(btn("删除", "danger", function () { removeChannel(c); }));
+    li.appendChild(top);
+    var sub = el("div", "chan-sub");
+    var used = rulesUsing(c.id);
+    if (used.length) { sub.appendChild(el("span", null, "规则 " + used.join("、") + " 在用")); }
+    if ((c.env_provided || []).length) { sub.appendChild(el("span", null, c.env_provided.length + " 项以环境变量为准")); }
+    if (sub.childNodes.length) { li.appendChild(sub); }
+    li.appendChild(result);
+    list.appendChild(li);
+  });
+}
+
+function testSaved(c, result) {
+  result.className = "test-result";
+  show(result, "发送中…");
+  api("/api/channels/test", { method: "POST", body: JSON.stringify({ id: c.id }) }).then(function (r) {
+    return r.json().then(function (reply) {
+      if (reply.ok) { result.className = "test-result ok"; show(result, "测试消息已发送"); }
+      else { result.className = "test-result err"; show(result, reply.error || "发送失败"); }
+    }, function () { result.className = "test-result err"; show(result, r.status + " 请求失败"); });
+  });
+}
+
+function putChannels(list, done) {
+  return api("/api/channels", { method: "PUT", body: JSON.stringify({ base: digest, channels: list }) }).then(function (r) {
+    if (!r.ok) { return failed(r, loadChannels); }
+    return r.json().then(function (d) {
+      applyChannelsDoc(d);
+      if (done) { done(); }
+    });
+  });
+}
+
+function toggleChannel(c) {
+  var list = chanList().map(function (x) {
+    return x.id === c.id ? { id: x.id, name: x.name, type: x.type, enabled: !x.enabled, config: x.config } : x;
+  });
+  putChannels(list, function () { toast(entryLabel(c) + (c.enabled ? " 已停用，原有重试保留，不再接收新告警" : " 已启用")); });
+}
+
+function removeChannel(c) {
+  var used = rulesUsing(c.id);
+  if (used.length) {
+    toast(entryLabel(c) + " 被规则 " + used.join("、") + " 使用；先在规则里去掉它并保存，再删除", true);
+    return;
+  }
+  if (!confirm("删除渠道「" + entryLabel(c) + "」？\n告警不再发到这里。")) { return; }
+  putChannels(chanList().filter(function (x) { return x.id !== c.id; }), function () { toast("已删除 " + entryLabel(c)); });
+}
+
+// ---- dialog: pick a type, then fill the form
+
+var draft = null; // {base, isNew, name, enabled, values, type, step}
+
+function openCreate() {
+  draft = { base: null, isNew: true, type: "", name: "", enabled: true, values: {}, step: "pick" };
+  renderDialog();
+  $("chan-dialog").showModal();
+}
+
+function openChannel(c, copy) {
+  var values = {};
+  (decls[c.type] || []).forEach(function (v) { values[v.name] = (c.config || {})[v.name] || ""; });
+  draft = {
+    base: c, isNew: copy, type: c.type,
+    name: c.name || zh(c.type), enabled: copy ? true : c.enabled,
+    values: values, env: copy ? [] : (c.env_provided || []), step: "form"
+  };
+  renderDialog();
+  $("chan-dialog").showModal();
+}
+
+function closeDialog() {
+  draft = null;
+  $("chan-dialog").close();
+}
+
+function draftConfig() {
+  var config = {};
+  (decls[draft.type] || []).forEach(function (v) {
+    var value = draft.values[v.name] || "";
+    if (value !== "") { config[v.name] = value; }
+  });
+  return config;
+}
+
+function draftList() {
+  var entry = { id: draft.isNew ? 0 : draft.base.id, name: draft.name.trim(), type: draft.type, enabled: draft.enabled, config: draftConfig() };
+  var list = chanList().filter(function (x) { return !draft.base || x.id !== draft.base.id; });
+  list.push(entry);
+  return list;
+}
+
+function saveDraft() {
+  if (!draft || draft.step !== "form") { return; }
+  if (!draft.name.trim()) {
+    show($("cd-err"), "先给渠道起个名字，如 值班群");
+    return;
+  }
+  var list = draftList();
+  putChannels(list, function () {
+    var wasNew = draft.isNew;
+    closeDialog();
+    toast(wasNew ? "已添加，可以点「测试」发一条验证" : "已保存，下一轮发送生效");
+  }).catch(function () {});
+}
+
+// testDraft tests the unsaved form: nothing is written either way.
+function testDraft() {
+  if (!draft || draft.step !== "form") { return; }
+  var result = $("cd-test-result");
+  result.className = "test-result";
+  show(result, "发送中…");
+  api("/api/channels/test", { method: "POST", body: JSON.stringify({ type: draft.type, config: draftConfig() }) }).then(function (r) {
+    return r.json().then(function (reply) {
+      if (reply.ok) { result.className = "test-result ok"; show(result, "测试消息已发送（配置还没有保存）"); }
+      else { result.className = "test-result err"; show(result, reply.error || "发送失败"); }
+    }, function () { result.className = "test-result err"; show(result, r.status + " 请求失败"); });
+  });
+}
+
+function renderDialog() {
+  var body = $("cd-body");
+  body.textContent = "";
+  show($("cd-err"), "");
+  var result = el("div", "test-result");
+  result.id = "cd-test-result";
+  var picking = draft.step === "pick";
+  $("cd-save").style.display = picking ? "none" : "";
+  $("cd-test").style.display = picking ? "none" : "";
+  $("cd-back").style.display = picking ? "none" : "";
+  if (picking) {
+    var nextID = chanList().reduce(function (m, c) { return Math.max(m, c.id); }, 0) + 1;
+    show($("cd-title"), "添加渠道：选择渠道方式（编号 #" + nextID + "）");
+    body.appendChild(el("div", "shared", "同一种渠道可以加多个，比如两个飞书群各一个；规则里按编号选发往哪个。"));
+    (chanState.groups || []).forEach(function (g) {
+      var box = el("div", "pick-group");
+      box.appendChild(el("div", "gname", g.name));
+      var opts = el("div", "opts");
+      (g.channels || []).forEach(function (name) {
+        var count = chanList().filter(function (c) { return c.type === name; }).length;
+        var b = btn("", "", function () {
+          draft.type = name;
+          draft.name = zh(name);
+          draft.step = "form";
+          renderDialog();
+        });
+        b.appendChild(el("span", "", zh(name)));
+        b.appendChild(el("small", "", name + (count ? " · 已有 " + count + " 个" : "")));
+        opts.appendChild(b);
+      });
+      box.appendChild(opts);
+      body.appendChild(box);
+    });
+    return;
+  }
+  show($("cd-title"), (draft.isNew ? "添加渠道：" : "编辑渠道：") + zh(draft.type) + (draft.isNew ? "" : " #" + draft.base.id));
+  var top = el("div", "frm-top");
+  var nm = el("div", "nm");
+  nm.appendChild(el("span", "label", "名称"));
+  var nameIn = el("input");
+  nameIn.value = draft.name;
+  nameIn.placeholder = "如 值班群；允许重名，引用认编号";
+  nameIn.oninput = function () { draft.name = nameIn.value; };
+  nm.appendChild(nameIn);
+  top.appendChild(nm);
+  var ck = el("label", "ck");
+  var cb = el("input");
+  cb.type = "checkbox";
+  cb.checked = draft.enabled;
+  cb.onchange = function () { draft.enabled = cb.checked; };
+  ck.appendChild(cb);
+  ck.appendChild(document.createTextNode("启用"));
+  top.appendChild(ck);
+  body.appendChild(top);
+  (decls[draft.type] || []).forEach(function (v) { body.appendChild(varRow(v)); });
+  if ((decls[draft.type] || []).some(function (v) { return v.secret; })) {
+    body.appendChild(el("div", "shared", "密码框只是不让别人看到，保存后仍可在页面上改。"));
+  }
+  body.appendChild(result);
+  var first = body.querySelector("input");
+  if (first) { setTimeout(function () { first.focus(); }, 0); }
+}
+
+function varRow(v) {
+  var value = draft.values[v.name] || "";
+  var row = el("div", "var" + (v.required && value === "" ? " missing" : ""));
+  var meta = el("div", "meta");
+  var title = el("div");
+  title.appendChild(el("code", "", v.name));
+  if (v.required) { title.appendChild(el("span", "req", "必填")); }
+  if ((draft.env || []).indexOf(v.name) >= 0) { title.appendChild(el("span", "env", "以环境变量为准")); }
+  meta.appendChild(title);
+  meta.appendChild(el("div", "desc", v.desc + (v.default ? "（默认 " + v.default + "）" : "")));
+  var input = document.createElement("input");
+  input.value = value;
+  input.spellcheck = false;
+  input.autocomplete = "off";
+  var secret = !!v.secret;
+  input.type = secret ? "password" : "text";
+  input.placeholder = v.default || "";
+  input.oninput = function () {
+    draft.values[v.name] = input.value;
+    row.className = "var" + (v.required && input.value === "" ? " missing" : "");
+  };
+  input.onkeydown = function (ev) { if (ev.key === "Enter") { ev.preventDefault(); saveDraft(); } };
+  var wrap = el("div", "in");
+  wrap.appendChild(input);
+  if (secret) {
+    var eye = btn("显示", "icon", function () {
+      secret = !secret;
+      input.type = secret ? "password" : "text";
+      eye.textContent = secret ? "显示" : "隐藏";
+    });
+    wrap.appendChild(eye);
+  }
+  row.appendChild(meta);
+  row.appendChild(wrap);
+  return row;
+}
+
+$("add-channel").onclick = openCreate;
+$("cd-save").onclick = saveDraft;
+$("cd-test").onclick = testDraft;
+$("cd-cancel").onclick = closeDialog;
+$("cd-close").onclick = closeDialog;
+$("cd-back").onclick = function () { draft = { base: null, isNew: true, type: "", name: "", enabled: true, values: {}, step: "pick" }; renderDialog(); };
+$("chan-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); closeDialog(); });
+
+// ---------------------------------------------------------------- guide
+
+var DEFAULT_ALERTS = "/var/log/alerts/alerts.ndjson";
+var GUIDE_EXAMPLES = [
+  ["Shell", 'echo \'{"ts":"\'"$(date -u +%FT%TZ)"\'","src":"my-app","kind":"backup_failed","msg":"rsync exit 23"}\' >> __ALERTS__'],
+  ["Python", 'import json, datetime\n\nline = json.dumps({\n    "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),\n    "src": "my-app", "kind": "backup_failed", "msg": "rsync exit 23",\n}, ensure_ascii=False)\nwith open("__ALERTS__", "a", encoding="utf-8") as f:\n    f.write(line + "\\n")'],
+  ["Java", '// 零依赖；trigger/java/AlertWriter.java 有完整封装\nimport java.nio.file.*;\nimport java.time.Instant;\n\nString line = "{\\"ts\\":\\"" + Instant.now() + "\\",\\"src\\":\\"my-app\\","\n    + "\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}";\nFiles.write(Paths.get("__ALERTS__"), (line + "\\n").getBytes("UTF-8"),\n    StandardOpenOption.CREATE, StandardOpenOption.APPEND);'],
+  ["Go", '// import os, fmt, time；trigger/go/alertwriter 有封装和 slog Handler\nf, err := os.OpenFile("__ALERTS__", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)\nif err != nil { log.Fatal(err) }\nfmt.Fprintf(f, "{\\"ts\\":%q,\\"src\\":\\"my-app\\",\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}\\n",\n    time.Now().UTC().Format(time.RFC3339))\nf.Close()'],
+  ["Node.js", 'const fs = require("fs");\nconst line = JSON.stringify({\n  ts: new Date().toISOString(), src: "my-app",\n  kind: "backup_failed", msg: "rsync exit 23",\n});\nfs.appendFileSync("__ALERTS__", line + "\\n");']
+];
+
+function alertsPath() { return (fixedMap && fixedMap.alerts_file) || DEFAULT_ALERTS; }
+
+function openGuide() {
+  var body = $("gd-body");
+  body.textContent = "";
+  var path = alertsPath();
+  body.appendChild(el("div", "shared", "往告警文件追加一行 JSON 就是一条告警，写入方每轮自动读取并发送。"));
+  var p = el("div", "gd-path");
+  p.appendChild(el("span", "label", "本机告警文件"));
+  p.appendChild(el("code", "", path));
+  body.appendChild(p);
+  body.appendChild(el("div", "shared", "常用字段：ts 时间、src 来源、kind 类型、msg 说明；其他字段随意加，规则和模板都能引用。"));
+  GUIDE_EXAMPLES.forEach(function (ex) {
+    var box = el("div", "ex");
+    var hd = el("div", "ex-hd");
+    hd.appendChild(el("b", "", ex[0]));
+    hd.appendChild(el("span", "sp"));
+    hd.appendChild(btn("复制", "", function () { copyText(ex[1].split("__ALERTS__").join(path)); }));
+    box.appendChild(hd);
+    var pre = el("pre", "", ex[1].split("__ALERTS__").join(path));
+    box.appendChild(pre);
+    body.appendChild(box);
+  });
+  body.appendChild(el("div", "shared", "写入后不用重启：发送方下一轮（默认每 3 秒）就会读到。保存配置在这里改渠道，不用动代码。"));
+  $("guide-dialog").showModal();
+}
+$("guide-btn").onclick = openGuide;
+$("gd-close").onclick = function () { $("guide-dialog").close(); };
+$("guide-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); $("guide-dialog").close(); });
+
+// ---------------------------------------------------------------- rules
+//
+// Ordered entries: conditions, 发送 or 过滤, which template, which channel
+// numbers. No enable flag on dispatch rules. Reordering saves right away.
+
+var rules = [];          // editor model: [{when, action, template, to}]
+var savedRulesList = []; // what the server has, for引用提示
+var savedRules = "[]";
+
+function ruleFrom(entry) {
+  // A "raw" rule (send as written) edits as render with no template.
+  return { when: entry.when || "", action: entry.action === "raw" ? "render" : (entry.action || "render"), template: entry.template || "", to: (entry.to || []).slice() };
+}
+
+// A "raw" rule (send as written) shows as render with no template: the
+// picker's first choice is the original JSON text.
 function entryFrom(rule) {
-  var when = rule.raw != null ? rule.raw : joinWhen(rule.rows.filter(function (row) { return row.field !== ""; }));
-  var entry = { when: when, action: rule.action };
+  var entry = { when: rule.when, action: rule.action };
   if (rule.action === "render") {
     if (rule.template) { entry.template = rule.template; } else { entry.action = "raw"; }
     if (rule.to && rule.to.length) { entry.to = rule.to.slice().sort(function (a, b) { return a - b; }); }
@@ -711,35 +1102,23 @@ function entryFrom(rule) {
   return entry;
 }
 
-// targetRow is the "发往" line of a sending rule: no instance ticked means every
-// channel. Only numbered instances can be picked; a rule may also name an id the
-// channel list no longer has (shown struck out) until it is saved without it.
-function targetRow(rule) {
-  var row = el("div", "then targets");
-  row.appendChild(el("span", "label", "发往"));
-  var known = chanEntries.filter(function (e) { return e.id > 0; });
-  var ids = known.map(function (e) { return e.id; });
-  (rule.to || []).forEach(function (id) { if (ids.indexOf(id) < 0) { known.push({ type: "", id: id }); } });
-  if (!known.length) {
-    row.appendChild(el("span", "label", chanState ? "所有渠道（新增渠道后可按编号指定）" : "所有渠道"));
-    return row;
-  }
-  var all = el("span", "chip" + (rule.to.length ? "" : " on"), "所有渠道");
-  all.onclick = function () { rule.to = []; renderRules(); };
-  row.appendChild(all);
-  known.forEach(function (e) {
-    var on = rule.to.indexOf(e.id) >= 0;
-    var chip = el("span", "chip" + (on ? " on" : "") + (e.type ? "" : " gone"), entryLabel(e));
-    chip.title = e.type ? e.type + ":" + e.id : "渠道列表里已没有这个编号";
-    chip.onclick = function () {
-      if (on) { rule.to = rule.to.filter(function (x) { return x !== e.id; }); }
-      else { rule.to = rule.to.concat([e.id]); }
-      renderRules();
-    };
-    row.appendChild(chip);
+function applyRules(entries) {
+  rules = entries.map(ruleFrom);
+  savedRulesList = entries.map(ruleFrom);
+  savedRules = JSON.stringify(rules.map(entryFrom));
+  renderRules();
+  renderChannelList();
+}
+
+function loadRules() {
+  return api("/api/rules").then(function (r) {
+    if (!r.ok) { return failed(r, loadRules); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      noteReload(d.reload_error);
+      applyRules(d.rules);
+    });
   });
-  if (rule.to.length) { row.appendChild(el("span", "label", "（只发往选中的渠道）")); }
-  return row;
 }
 
 function markRulesDirty() {
@@ -747,9 +1126,10 @@ function markRulesDirty() {
 }
 
 function renderRules() {
-  rulesEl.textContent = "";
+  var box = $("rules");
+  box.textContent = "";
   if (rules.length === 0) {
-    rulesEl.appendChild(el("li", "empty", "没有规则：所有告警原样发送"));
+    box.appendChild(el("li", "empty", "没有规则：普通告警原文发往所有启用的渠道。加一条空条件的规则放在最后，可以统一换模板"));
   }
   rules.forEach(function (rule, index) {
     var li = el("li", "rule " + rule.action);
@@ -757,36 +1137,21 @@ function renderRules() {
     var top = el("div", "top");
     top.appendChild(el("span", "num", "#" + (index + 1)));
     top.appendChild(el("span", "sp"));
-    var up = btn("↑", "icon", function () { swap(index, index - 1); }, "上移");
+    var up = btn("↑", "icon", function () { swapRule(index, index - 1); }, "上移，保存立即生效");
     up.disabled = index === 0;
-    var down = btn("↓", "icon", function () { swap(index, index + 1); }, "下移");
+    var down = btn("↓", "icon", function () { swapRule(index, index + 1); }, "下移，保存立即生效");
     down.disabled = index === rules.length - 1;
     top.appendChild(up);
     top.appendChild(down);
+    top.appendChild(btn("复制", "icon", function () {
+      rules.splice(index + 1, 0, { when: rule.when, action: rule.action, template: rule.template, to: (rule.to || []).slice() });
+      renderRules();
+    }, "复制这条规则"));
     top.appendChild(btn("✕", "icon danger", function () { rules.splice(index, 1); renderRules(); }, "删除规则"));
     li.appendChild(top);
 
-    li.appendChild(el("div", "label", rule.raw == null && rule.rows.length > 1 ? "当告警同时满足以下全部条件" : "当告警满足"));
-    if (rule.raw != null) {
-      li.appendChild(el("div", "rawnote", "这条条件无法拆成行，按原文编辑："));
-      var raw = el("textarea", "code");
-      raw.rows = 2;
-      raw.value = rule.raw;
-      raw.oninput = function () { rule.raw = raw.value; markRulesDirty(); };
-      li.appendChild(raw);
-    } else {
-      if (rule.rows.length === 0) {
-        li.appendChild(el("div", "any", "（无条件：命中所有告警）"));
-      }
-      rule.rows.forEach(function (row, ri) {
-        if (ri > 0) { li.appendChild(el("div", "and", "并且")); }
-        li.appendChild(condRow(rule, row, ri));
-      });
-      li.appendChild(btn("＋ 加条件（并且）", "link", function () {
-        rule.rows.push({ field: "", op: "=", value: "" });
-        renderRules();
-      }));
-    }
+    var ed = condEditor(rule.when, function (expr) { rule.when = expr; markRulesDirty(); });
+    li.appendChild(ed);
 
     var then = el("div", "then");
     then.appendChild(el("span", "label", "则"));
@@ -818,551 +1183,255 @@ function renderRules() {
       then.appendChild(el("span", "label", "不发到群里"));
     }
     li.appendChild(then);
-    rulesEl.appendChild(li);
+    box.appendChild(li);
   });
   markRulesDirty();
 }
 
-function condRow(rule, row, ri) {
-  var div = el("div", "cond");
-  var field = el("input", "field");
-  field.value = row.field;
-  field.placeholder = "字段，如 kind";
-  field.oninput = function () { row.field = field.value; markRulesDirty(); };
-  var op = el("select");
-  ops.forEach(function (name) {
-    var o = el("option", "", name);
-    o.value = name;
-    if (row.op === name) { o.selected = true; }
-    op.appendChild(o);
+// targetRow is the "发往" line: no instance ticked means every channel.
+// Only numbers can be picked, and the number always shows, since names may
+// repeat. A rule may name a number the channel list no longer has (struck
+// out) until it is saved without it.
+function targetRow(rule) {
+  var row = el("div", "then targets");
+  row.appendChild(el("span", "label", "发往"));
+  var known = chanList().filter(function (c) { return c.id > 0; });
+  (rule.to || []).forEach(function (id) {
+    if (!known.some(function (c) { return c.id === id; })) { known.push({ id: id, name: "", type: "" }); }
   });
-  op.onchange = function () { row.op = op.value; markRulesDirty(); };
-  var value = el("input");
-  value.value = row.value;
-  value.placeholder = row.op === "=~" || row.op === "!~" ? "正则，如 disk_.*" : "值";
-  value.oninput = function () { row.value = value.value; markRulesDirty(); };
-  div.appendChild(field);
-  div.appendChild(op);
-  div.appendChild(value);
-  div.appendChild(btn("✕", "icon", function () { rule.rows.splice(ri, 1); renderRules(); }, "去掉这个条件"));
-  return div;
+  if (!known.length) {
+    row.appendChild(el("span", "label", "所有渠道（添加渠道后可按编号指定）"));
+    return row;
+  }
+  var all = el("span", "chip" + (rule.to.length ? "" : " on"), "所有渠道");
+  all.onclick = function () { rule.to = []; renderRules(); };
+  row.appendChild(all);
+  known.forEach(function (c) {
+    var on = (rule.to || []).indexOf(c.id) >= 0;
+    var chip = el("span", "chip" + (on ? " on" : "") + (c.type ? "" : " gone"), "#" + c.id + " " + (c.name || zh(c.type)));
+    chip.title = c.type ? c.type + ":" + c.id : "渠道列表里已没有这个编号";
+    chip.onclick = function () {
+      if (on) { rule.to = rule.to.filter(function (x) { return x !== c.id; }); }
+      else { rule.to = rule.to.concat([c.id]); }
+      renderRules();
+    };
+    row.appendChild(chip);
+  });
+  if (rule.to.length) { row.appendChild(el("span", "label", "（只发往选中的渠道）")); }
+  return row;
 }
 
-function swap(a, b) {
+function swapRule(a, b) {
+  if (b < 0 || b >= rules.length) { return; }
   var t = rules[a];
   rules[a] = rules[b];
   rules[b] = t;
   renderRules();
+  saveRules(true); // 排序完成自动保存
 }
 
-function loadRules() {
-  return api("/api/rules").then(function (r) {
-    if (!r.ok) { return failed(r); }
-    return r.json().then(function (entries) {
-      rules = entries.map(ruleFrom);
+function saveRules(quiet) {
+  var body = JSON.stringify({ base: digest, rules: rules.map(entryFrom) });
+  return api("/api/rules", { method: "PUT", body: body }).then(function (r) {
+    if (!r.ok) { return failed(r, loadRules); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
       savedRules = JSON.stringify(rules.map(entryFrom));
-      renderRules();
-      if (chanState) { renderChannelList(); }
+      markRulesDirty();
+      if (!quiet) { toast("规则已保存，下一轮发送生效"); }
     });
   });
 }
 
-function saveRules() {
-  var body = JSON.stringify(rules.map(entryFrom));
-  api("/api/rules", { method: "PUT", body: body }).then(function (r) {
-    if (!r.ok) { return failed(r); }
-    toast("规则已保存，下一轮发送生效");
-    return loadRules();
-  });
-}
-
-$("create").onclick = create;
-$("name").onkeydown = function (e) { if (e.key === "Enter") { create(); } };
-$("save").onclick = save;
-$("del").onclick = remove;
-text.oninput = markTemplateDirty;
-text.onkeydown = function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); } };
-$("preview").onclick = preview;
-$("preview-send").onclick = previewSend;
-$("alert").onkeydown = function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); preview(); } };
-$("add").onclick = function () { rules.push(blankRule()); renderRules(); };
-$("save-rules").onclick = saveRules;
+$("add").onclick = function () { rules.push({ when: 'kind = ""', action: "render", template: "", to: [] }); renderRules(); };
+$("save-rules").onclick = function () { saveRules(false); };
 $("reload-rules").onclick = loadRules;
-window.onbeforeunload = function () {
-  if (document.querySelector(".dirty.on")) { return "有未保存的修改"; }
-};
-loadTemplates().then(loadRules);
 
-// ---------------------------------------------------------------- channels
-//
-// The list shows the entries of ALERT_CHANNEL. A new channel gets the next free
-// number, written "feishu:3"; its variables carry the number as a suffix
-// (ALERT_FEISHU_WEBHOOK_3), so one channel type can have several instances and a
-// rule can send to some of them by number. An old bare entry ("feishu") still
-// works and reads the unsuffixed names; it has no number. Every save writes the
-// env file straight away: the channel list plus the values the form changed.
+// ---------------------------------------------------------------- templates
 
-var CHAN_ZH = {
-  file: "本地文件", exec: "自定义命令",
-  feishu: "飞书", dingtalk: "钉钉", wecom: "企业微信", slack: "Slack", discord: "Discord",
-  teams: "Teams", googlechat: "Google Chat", telegram: "Telegram",
-  ntfy: "ntfy", gotify: "Gotify", bark: "Bark",
-  aliyunvoice: "阿里云电话", tencentvms: "腾讯云电话",
-  email: "邮件", webhook: "通用 Webhook"
-};
-function zh(name) { return CHAN_ZH[name] || name; }
+var templates = [];
+var current = "";
+var savedText = "";
 
-var chanState = null;   // GET /api/channels as last loaded
-var chanValues = {};    // variable -> value in the file, suffixed names included
-var chanEntries = [];   // ALERT_CHANNEL as [{type, id}], id 0 for a bare entry
-var chanByName = {};    // type -> declarations
-var draft = null;       // {entry, isNew, values (by bare name), step}
-
-function entryKey(e) { return e.id ? e.type + ":" + e.id : e.type; }
-function entryLabel(e) {
-  if (!e.type) { return "#" + e.id; }
-  return (e.id ? "#" + e.id + " " : "") + zh(e.type);
-}
-function varName(v, e) { return e.id ? v.name + "_" + e.id : v.name; }
-
-function parseEntries(list) {
-  var out = [];
-  (list || "").split(",").forEach(function (item) {
-    item = item.trim().toLowerCase();
-    if (!item) { return; }
-    var parts = item.split(":");
-    var e = { type: parts[0].trim(), id: parts.length > 1 ? parseInt(parts[1], 10) || 0 : 0 };
-    if (!out.some(function (x) { return entryKey(x) === entryKey(e); })) { out.push(e); }
-  });
-  return out;
-}
-
-function loadChannels() {
-  return api("/api/channels").then(function (r) {
-    if (r.status === 404) { $("channels").className = "card"; return; }
-    if (!r.ok) { return failed(r); }
-    return r.json().then(function (data) {
-      chanState = data;
-      chanValues = data.values || {};
-      chanByName = {};
-      data.channels.forEach(function (ch) { chanByName[ch.name] = ch; });
-      chanEntries = parseEntries(data.channel);
-      $("channels").className = "card on";
-      $("preview-send").hidden = false;
-      renderChannelList();
-      if (typeof rules !== "undefined" && rules) { renderRules(); }
+function loadTemplates() {
+  return api("/api/templates").then(function (r) {
+    if (!r.ok) { return failed(r, loadTemplates); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      noteReload(d.reload_error);
+      templates = d.templates || [];
+      renderTplList();
     });
   });
 }
 
-function missingCount(e) {
-  var n = 0;
-  chanByName[e.type].vars.forEach(function (v) {
-    if (v.required && !(chanValues[varName(v, e)] || "")) { n++; }
-  });
-  return n;
-}
-
-// rulesUsing is the 1-based numbers of the rules on the page that send to id.
-function rulesUsing(id) {
-  var out = [];
-  (rules || []).forEach(function (rule, i) {
-    if (rule.action === "render" && (rule.to || []).indexOf(id) >= 0) { out.push(i + 1); }
-  });
-  return out;
-}
-
-function renderChannelList() {
-  var list = $("chan-list");
+function renderTplList() {
+  var list = $("tpl-list");
   list.textContent = "";
-  if (!chanEntries.length) {
-    list.appendChild(el("li", "empty", "还没有渠道，告警只留在告警文件里，不发往任何地方。点右上角「＋ 新增渠道」添加"));
-    return;
+  if (templates.length === 0) {
+    list.appendChild(el("li", "any", "还没有模板"));
   }
-  chanEntries.forEach(function (e) {
-    var ch = chanByName[e.type];
-    var row = el("li", "chan-row");
-    var title = el("div", "title");
-    title.appendChild(el("span", "num", e.id ? "#" + e.id : "未编号"));
-    title.appendChild(el("span", "zh", zh(e.type)));
-    title.appendChild(el("span", "name", entryKey(e)));
-    row.appendChild(title);
-    if (ch) {
-      var miss = missingCount(e);
-      row.appendChild(el("span", "state " + (miss ? "bad" : "ok"), miss ? "缺 " + miss + " 项必填" : "已配置"));
-    }
-    if (e.id) {
-      var used = rulesUsing(e.id);
-      if (used.length) { row.appendChild(el("span", "used", "规则 " + used.join("、") + " 在用")); }
-    } else {
-      row.appendChild(el("span", "used", "旧写法，规则不能单独指定它"));
-    }
-    row.appendChild(el("span", "sp"));
-    var result = el("div", "test-result");
-    row.appendChild(btn("发测试消息", "", function () { sendTest(entryKey(e), result); }));
-    if (ch) { row.appendChild(btn("编辑", "", function () { openEdit(e); })); }
-    row.appendChild(btn("删除", "danger", function () { removeChannel(e); }));
-    row.appendChild(result);
-    list.appendChild(row);
+  templates.forEach(function (name) {
+    var li = el("li");
+    li.appendChild(btn(name, name === current ? "on" : "", function () { openTpl(name); }, name));
+    list.appendChild(li);
   });
 }
 
-// ---- dialog
-
-function nextID() {
-  var max = 0;
-  chanEntries.forEach(function (e) { if (e.id > max) { max = e.id; } });
-  return max + 1;
+function setEditor(name, body) {
+  current = name;
+  savedText = body;
+  $("text").value = body;
+  show($("cur"), name);
+  $("editor").hidden = !name;
+  $("editor-empty").hidden = !!name;
+  markTplDirty();
+  renderTplList();
 }
 
-function openCreate() {
-  draft = { entry: null, isNew: true, values: {}, step: "pick" };
-  renderDialog();
-  $("chan-dialog").showModal();
-}
+function markTplDirty() { $("tdirty").className = "dirty" + (current && $("text").value !== savedText ? " on" : ""); }
 
-function openEdit(e) {
-  draft = { entry: e, isNew: false, values: copyValues(e), step: "form" };
-  renderDialog();
-  $("chan-dialog").showModal();
-}
-
-function copyValues(e) {
-  var out = {};
-  chanByName[e.type].vars.forEach(function (v) { out[v.name] = chanValues[varName(v, e)] || ""; });
-  return out;
-}
-
-// changedValues is the form's edits under the names the file uses.
-function changedValues() {
-  var out = {};
-  if (!draft || !draft.entry) { return out; }
-  var e = draft.entry;
-  chanByName[e.type].vars.forEach(function (v) {
-    var cur = draft.values[v.name] || "";
-    if (cur !== (chanValues[varName(v, e)] || "")) { out[varName(v, e)] = cur; }
-  });
-  return out;
-}
-
-function closeDialog() {
-  if (draft && draft.step === "form" && Object.keys(changedValues()).length &&
-      !confirm("有未保存的修改，确定放弃？")) { return; }
-  draft = null;
-  $("chan-dialog").close();
-}
-
-function renderDialog() {
-  var body = $("cd-body");
-  body.textContent = "";
-  show($("cd-err"), "");
-  var picking = draft.step === "pick";
-  $("cd-back").style.display = draft.isNew && !picking ? "" : "none";
-  $("cd-save").style.display = picking ? "none" : "";
-  if (picking) {
-    show($("cd-title"), "新增渠道：选择渠道方式（编号 #" + nextID() + "）");
-    body.appendChild(el("div", "shared", "同一种渠道可以加多个，比如两个飞书群各一个；规则里按编号选发往哪个。"));
-    chanState.groups.forEach(function (g) {
-      var box = el("div", "pick-group");
-      box.appendChild(el("div", "gname", g.name));
-      var opts = el("div", "opts");
-      g.channels.forEach(function (name) {
-        var count = chanEntries.filter(function (e) { return e.type === name; }).length;
-        var b = btn("", "", function () {
-          draft.entry = { type: name, id: nextID() };
-          draft.values = {};
-          draft.step = "form";
-          renderDialog();
-        });
-        b.appendChild(el("span", "", zh(name)));
-        b.appendChild(el("small", "", name + (count ? " · 已有 " + count + " 个" : "")));
-        opts.appendChild(b);
-      });
-      box.appendChild(opts);
-      body.appendChild(box);
-    });
-    return;
-  }
-  var e = draft.entry;
-  var ch = chanByName[e.type];
-  show($("cd-title"), (draft.isNew ? "新增渠道：" : "编辑渠道：") + entryLabel(e) + "（" + entryKey(e) + "）");
-  ch.vars.forEach(function (v) { body.appendChild(varRow(v, e)); });
-  if (!e.id) {
-    var others = sharedWith(e);
-    if (others.length) {
-      body.appendChild(el("div", "shared", "标 * 的变量与 " + others.join("、") + " 共用，改动对它们同样生效"));
-    }
-  } else if (ch.vars.some(function (v) { return v.shared; })) {
-    body.appendChild(el("div", "shared", "标 ↺ 的变量留空时用全局值（不带编号的同名变量）"));
-  }
-  var first = body.querySelector("input");
-  if (first) { setTimeout(function () { first.focus(); }, 0); }
-}
-
-// sharedWith lists the other bare entries that read one of e's variables. Only
-// bare entries share names; a numbered instance has its own.
-function sharedWith(e) {
-  var mine = {};
-  chanByName[e.type].vars.forEach(function (v) { mine[v.name] = true; });
-  var out = [];
-  chanEntries.forEach(function (o) {
-    if (o.id || o.type === e.type || !chanByName[o.type]) { return; }
-    if (chanByName[o.type].vars.some(function (v) { return mine[v.name]; })) { out.push(zh(o.type)); }
-  });
-  return out;
-}
-
-function isSharedBare(name, e) {
-  return !e.id && chanEntries.some(function (o) {
-    return !o.id && o.type !== e.type && chanByName[o.type] &&
-      chanByName[o.type].vars.some(function (v) { return v.name === name; });
-  });
-}
-
-function varRow(v, e) {
-  var value = draft.values[v.name] || "";
-  var row = el("div", "var" + (v.required && value === "" ? " missing" : ""));
-  var meta = el("div", "meta");
-  var title = el("div");
-  var mark = isSharedBare(v.name, e) ? " *" : (e.id && v.shared ? " ↺" : "");
-  title.appendChild(el("code", "", varName(v, e) + mark));
-  if (v.required && value === "") { title.appendChild(el("span", "req", "必填")); }
-  meta.appendChild(title);
-  meta.appendChild(el("div", "desc", v.desc + (v.default ? "（默认 " + v.default + "）" : "")));
-  var input = document.createElement("input");
-  input.value = value;
-  input.spellcheck = false;
-  input.autocomplete = "off";
-  var secret = !!v.secret;
-  input.type = secret ? "password" : "text";
-  input.placeholder = (e.id && v.shared && chanValues[v.name]) || v.default || "";
-  input.oninput = function () { draft.values[v.name] = input.value; markMissing(row, v, input.value); };
-  input.onkeydown = function (ev) { if (ev.key === "Enter") { ev.preventDefault(); saveDraft(); } };
-  var wrap = el("div", "in");
-  wrap.appendChild(input);
-  if (secret) {
-    var eye = btn("显示", "icon", function () {
-      secret = !secret;
-      input.type = secret ? "password" : "text";
-      eye.textContent = secret ? "显示" : "隐藏";
-    });
-    wrap.appendChild(eye);
-  }
-  row.appendChild(meta);
-  row.appendChild(wrap);
-  return row;
-}
-
-function markMissing(row, v, value) {
-  row.className = "var" + (v.required && value === "" ? " missing" : "");
-  var mark = row.querySelector(".req");
-  if (v.required && value === "") {
-    if (!mark) { row.querySelector(".meta div").appendChild(el("span", "req", "必填")); }
-  } else if (mark) {
-    mark.remove();
-  }
-}
-
-function putChannels(list, values) {
-  var body = JSON.stringify({ channel: list.map(entryKey).join(","), values: values });
-  return api("/api/channels", { method: "PUT", body: body });
-}
-
-function saveDraft() {
-  if (!draft || draft.step !== "form") { return; }
-  var e = draft.entry;
-  var miss = chanByName[e.type].vars.filter(function (v) { return v.required && !(draft.values[v.name] || ""); });
-  if (miss.length) {
-    show($("cd-err"), "还有必填项没填：" + miss.map(function (v) { return varName(v, e); }).join("、"));
-    return;
-  }
-  var list = chanEntries.slice();
-  if (draft.isNew) { list.push(e); }
-  var isNew = draft.isNew;
-  var save = $("cd-save");
-  save.disabled = true;
-  putChannels(list, changedValues()).then(function (r) {
-    save.disabled = false;
-    if (!r.ok) {
-      return r.text().then(function (t) { show($("cd-err"), t.trim() || ("保存失败 " + r.status)); });
-    }
-    draft = null;
-    $("chan-dialog").close();
-    toast(isNew ? "已新增 " + entryLabel(e) + "，可以点「发测试消息」验证" : entryLabel(e) + " 已保存，下一轮发送生效");
-    return loadChannels();
-  }, function () { save.disabled = false; });
-}
-
-function removeChannel(e) {
-  if (e.id) {
-    var used = rulesUsing(e.id);
-    if (used.length) {
-      toast(entryLabel(e) + " 被规则 " + used.join("、") + " 使用，先在规则里去掉它（并保存规则）再删除", true);
-      return;
-    }
-  }
-  var note = e.id ? "它的变量会一并从 env 文件删除。" : "它的变量保留在 env 文件里。";
-  if (!confirm("删除渠道「" + entryLabel(e) + "」？\n告警不再发到这里。" + note)) { return; }
-  var list = chanEntries.filter(function (x) { return entryKey(x) !== entryKey(e); });
-  var values = {};
-  if (e.id && chanByName[e.type]) {
-    chanByName[e.type].vars.forEach(function (v) {
-      if (chanValues[varName(v, e)]) { values[varName(v, e)] = ""; }
-    });
-  }
-  putChannels(list, values).then(function (r) {
+function openTpl(name) {
+  api("/api/templates/" + encodeURIComponent(name)).then(function (r) {
     if (!r.ok) { return failed(r); }
-    toast("已删除 " + entryLabel(e));
-    return loadChannels();
+    return r.text().then(function (t) { setEditor(name, t); });
   });
 }
 
-function sendTest(name, result) {
-  result.className = "test-result";
-  show(result, "发送中…");
-  api("/api/channels/" + encodeURIComponent(name) + "/test", { method: "POST" }).then(function (r) {
+function putTemplate(name, body, done) {
+  api("/api/templates/" + encodeURIComponent(name) + "?base=" + encodeURIComponent(digest), { method: "PUT", body: body }).then(function (r) {
+    if (!r.ok) { return failed(r, loadTemplates); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      toast("已保存模板 " + name);
+      return loadTemplates().then(function () { if (done) { done(); } renderRules(); });
+    });
+  });
+}
+
+function saveTpl() {
+  if (!current) { return; }
+  var body = $("text").value;
+  putTemplate(current, body, function () { setEditor(current, body); });
+}
+
+function createTpl() {
+  var name = $("name").value.trim();
+  if (!name) { toast("先填模板名，如 example.tmpl", true); return; }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)) { toast("模板名只能用字母、数字和 . _ -，以字母或数字开头", true); return; }
+  if (templates.indexOf(name) >= 0) { openTpl(name); return; }
+  var body = "【告警】${src} / ${kind}\n${msg}\n${_rest}";
+  putTemplate(name, body, function () { $("name").value = ""; setEditor(name, body); });
+}
+
+function copyTpl() {
+  if (!current) { toast("先选择一个模板再复制", true); return; }
+  var m = current.match(/\.[A-Za-z0-9]+$/);
+  var ext = m ? m[0] : ".tmpl";
+  var base = m ? current.slice(0, current.length - ext.length) : current;
+  var name = base + ".copy" + ext, i = 2;
+  while (templates.indexOf(name) >= 0) { name = base + ".copy" + (i++) + ext; }
+  var body = $("text").value;
+  putTemplate(name, body, function () { setEditor(name, body); toast("已复制为 " + name + "，改完保存即可"); });
+}
+
+function removeTpl() {
+  if (!current || !confirm("删除模板 " + current + "？")) { return; }
+  var name = current;
+  api("/api/templates/" + encodeURIComponent(name) + "?base=" + encodeURIComponent(digest), { method: "DELETE" }).then(function (r) {
+    if (!r.ok) { return failed(r, loadRules); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      toast("已删除模板 " + name);
+      setEditor("", "");
+      return loadTemplates().then(renderRules);
+    });
+  });
+}
+
+$("create").onclick = createTpl;
+$("name").onkeydown = function (e) { if (e.key === "Enter") { createTpl(); } };
+$("save").onclick = saveTpl;
+$("tpl-copy").onclick = copyTpl;
+$("del").onclick = removeTpl;
+$("text").oninput = markTplDirty;
+$("text").onkeydown = function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); saveTpl(); } };
+
+// ---------------------------------------------------------------- preview
+
+// An empty box previews the sample alert shown as its placeholder, and keeps
+// it in the box so what was previewed stays visible and editable.
+function preview() {
+  var box = $("alert");
+  if (!box.value.trim()) { box.value = box.placeholder; }
+  api("/api/preview", { method: "POST", body: box.value }).then(function (r) {
     return r.text().then(function (t) {
-      if (!r.ok) { result.className = "test-result err"; show(result, r.status + "  " + t.trim()); return; }
-      var reply;
-      try { reply = JSON.parse(t); } catch (e) { reply = { ok: false, error: t }; }
-      if (reply.ok) { result.className = "test-result ok"; show(result, "测试消息已发送"); }
-      else { result.className = "test-result err"; show(result, reply.error || "发送失败"); }
+      if (!r.ok) { toast(r.status + "  " + t.trim(), true); return; }
+      renderPreview(t);
     });
   });
 }
 
-$("add-channel").onclick = openCreate;
-$("cd-save").onclick = saveDraft;
-$("cd-cancel").onclick = closeDialog;
-$("cd-close").onclick = closeDialog;
-$("cd-back").onclick = function () { draft = { entry: null, isNew: true, values: {}, step: "pick" }; renderDialog(); };
-$("chan-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); closeDialog(); });
-loadChannels();
-
-// ---------------------------------------------------------------- pages
-
-var PAGES = {
-  basic: "发送方运行用的参数；留空的都用默认值",
-  notify: "规则按顺序判断，第一条命中的生效；都不命中则原样发往所有渠道",
-  aggregate: "把多条告警合成一条：短时间超限、定期计数、开始与结束配对"
-};
-function showPage(name) {
-  if (!PAGES[name]) { name = "notify"; }
-  Object.keys(PAGES).forEach(function (p) {
-    $("page-" + p).className = "page" + (p === name ? " on" : "");
+// renderPreview lays out the --preview text: header lines, "---", the message.
+function renderPreview(t) {
+  var cut = t.indexOf("\n---\n");
+  var head = (cut >= 0 ? t.slice(0, cut) : t).split("\n");
+  var msg = cut >= 0 ? t.slice(cut + 5).replace(/\n$/, "") : null;
+  var info = {};
+  head.forEach(function (line) {
+    var m = /^(rule|action|reason|to):\s?(.*)$/.exec(line);
+    if (m) { info[m[1]] = m[2]; }
   });
-  Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) {
-    a.className = a.getAttribute("data-page") === name ? "on" : "";
-  });
-  show($("sub"), PAGES[name]);
-}
-Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) {
-  a.onclick = function () { location.hash = a.getAttribute("data-page"); };
-});
-window.addEventListener("hashchange", function () { showPage(location.hash.slice(1)); });
-showPage(location.hash.slice(1));
-
-// ---------------------------------------------------------------- basic settings
-
-var setItems = [];     // GET /api/settings items as last loaded
-var setInputs = {};    // key -> input or select
-
-function loadSettings() {
-  return api("/api/settings").then(function (r) {
-    if (r.status === 404) { $("set-none").hidden = false; return null; }
-    if (!r.ok) { return failed(r).then(function () { return null; }); }
-    return r.json();
-  }).then(function (view) {
-    if (!view) { return; }
-    setItems = view.items;
-    ["set-common", "set-adv", "set-foot", "set-fixed"].forEach(function (id) { $(id).hidden = false; });
-    renderSettings(view);
-  });
+  var badges = $("badges");
+  badges.textContent = "";
+  var action = info.action || "raw";
+  var names = { render: "渲染", filter: "过滤，不发到群里", raw: "原样发送" };
+  badges.appendChild(el("span", "badge " + action, names[action] || action));
+  var rule = info.rule || "none";
+  if (rule === "none") {
+    badges.appendChild(el("span", "badge", "未命中规则"));
+  } else {
+    var m = /^(\d+)\s+when:\s?(.*)$/.exec(rule);
+    badges.appendChild(el("span", "badge", m ? "规则 " + m[1] + (m[2] ? "：" + m[2] : "：所有告警") : rule));
+  }
+  if (info.to) {
+    var names2 = info.to.split(",").map(function (id) {
+      id = parseInt(id, 10);
+      var c = chanList().filter(function (x) { return x.id === id; })[0];
+      return c ? "#" + id + " " + (c.name || zh(c.type)) : "#" + id;
+    });
+    badges.appendChild(el("span", "badge", "发往 " + names2.join("、")));
+  }
+  var reason = $("reason");
+  reason.hidden = !info.reason;
+  show(reason, info.reason ? "原因：" + info.reason : "");
+  var out = $("out");
+  if (msg === null) {
+    out.className = "bubble none";
+    show(out, "这条告警被过滤，不会发到任何渠道");
+  } else {
+    out.className = "bubble";
+    show(out, msg);
+  }
+  $("result").className = "result on";
 }
 
-function renderSettings(view) {
-  var boxes = { common: $("set-common-bd"), retry: $("set-retry-bd"), rotate: $("set-rotate-bd") };
-  Object.keys(boxes).forEach(function (k) { boxes[k].textContent = ""; });
-  setInputs = {};
-  setItems.forEach(function (s) {
-    var row = el("div", "set");
-    var meta = el("div");
-    var name = el("div", "name", s.label);
-    if (s.hint) { name.appendChild(tip(s.hint)); }
-    name.appendChild(el("code", null, s.key));
-    meta.appendChild(name);
-    row.appendChild(meta);
-    var box = el("div", "in");
-    var input;
-    if (s.kind === "bool") {
-      input = el("select");
-      [["", "默认（" + (s.default === "1" ? "开" : "关") + "）"], ["1", "开"], ["0", "关"]].forEach(function (o) {
-        var opt = el("option", null, o[1]);
-        opt.value = o[0];
-        input.appendChild(opt);
-      });
-    } else {
-      input = el("input");
-      input.placeholder = s.default === "" ? (s.kind === "tz" ? "例如 Asia/Shanghai" : "") : "默认 " + s.default;
-      if (s.kind === "int") { input.inputMode = "numeric"; }
-    }
-    input.value = s.value;
-    input.oninput = input.onchange = markSettingsDirty;
-    setInputs[s.key] = input;
-    box.appendChild(input);
-    if (s.unit) { box.appendChild(el("span", "unit", s.unit)); }
-    row.appendChild(box);
-    boxes[s.group].appendChild(row);
-  });
-  var fixed = $("set-fixed-bd");
-  fixed.textContent = "";
-  view.fixed.forEach(function (f) {
-    var label = el("div", null, f.label);
-    if (f.hint) { label.appendChild(tip(f.hint)); }
-    fixed.appendChild(label);
-    fixed.appendChild(el("code", null, f.value || "（未设置）"));
-  });
-  markSettingsDirty();
-}
-
-function changedSettings() {
-  var out = {};
-  setItems.forEach(function (s) {
-    var v = setInputs[s.key].value.trim();
-    if (v !== s.value) { out[s.key] = v; }
-  });
-  return out;
-}
-function markSettingsDirty() {
-  var changed = changedSettings();
-  setItems.forEach(function (s) {
-    setInputs[s.key].closest(".set").className = "set" + (s.key in changed ? " changed" : "");
-  });
-  $("set-dirty").className = "dirty" + (Object.keys(changed).length ? " on" : "");
-}
-function saveSettings() {
-  var changed = changedSettings();
-  if (Object.keys(changed).length === 0) { toast("没有改动"); return; }
-  api("/api/settings", { method: "PUT", body: JSON.stringify({ values: changed }) }).then(function (r) {
-    if (!r.ok) { return failed(r); }
-    toast("基础配置已保存，下一轮发送生效");
-    return loadSettings();
-  });
-}
-$("set-save").onclick = saveSettings;
-$("set-reload").onclick = loadSettings;
-loadSettings();
+$("preview").onclick = preview;
+$("alert").onkeydown = function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); preview(); } };
 
 // ---------------------------------------------------------------- aggregates
+//
+// Kept inline on the page on purpose: the dialog editor for the three types
+// is a later step and builds on this list and the shared condition editor.
 
 // Each field: [key, label, placeholder (the default), kind, description].
-// kind: text | short | list | int | bool
+// kind: text | short | list | int | bool | cond
 var AGG_TYPES = {
   window_burst: {
     zh: "窗口内超限",
     what: "同类告警在一个时间窗口内达到一定条数才报一条，例如 5 分钟内失败 3 次。",
     fields: [
-      ["when", "匹配条件", 'kind="rest_request_failed"', "text", "哪些告警计入；留空表示所有告警"],
+      ["when", "匹配条件", 'kind="rest_request_failed"', "cond", "哪些告警计入；留空表示所有告警"],
       ["by", "分组字段", "host, origin", "list", "每个分组各自计数，多个用逗号隔开；留空表示全部算一组"],
       ["window", "时间窗口", "5m", "short", "任意这么长的时间内"],
       ["threshold", "条数阈值", "3", "int", "窗口内达到这么多条就报"],
@@ -1373,7 +1442,7 @@ var AGG_TYPES = {
     zh: "定期计数",
     what: "每隔一段时间报一条“这段时间发生了多少次”；一次都没发生就不报。时段按整点对齐。",
     fields: [
-      ["when", "匹配条件", 'kind="rest_request_failed"', "text", "哪些告警计入；留空表示所有告警"],
+      ["when", "匹配条件", 'kind="rest_request_failed"', "cond", "哪些告警计入；留空表示所有告警"],
       ["by", "分组字段", "host", "list", "每个分组各发一条，多个用逗号隔开；留空表示全部算一组"],
       ["every", "汇报间隔", "1h", "short", "每隔这么久报一次，按整点对齐；最短 1m，24h 是每天零点"],
       ["threshold", "最少条数", "1", "int", "这段时间不到这么多条就不报"]
@@ -1383,8 +1452,8 @@ var AGG_TYPES = {
     zh: "配对",
     what: "一条“开始”在时限内没等到同一个键的“结束”才报，例如断连后 5 秒没有重连。",
     fields: [
-      ["open", "开始条件", 'kind="ws_closed"', "text", "必填。匹配“开始”告警，例如断连"],
-      ["close", "结束条件", 'kind="ws_reconnected"', "text", "必填。匹配“结束”告警，例如重连"],
+      ["open", "开始条件", 'kind="ws_closed"', "cond", "必填。匹配“开始”告警，例如断连"],
+      ["close", "结束条件", 'kind="ws_reconnected"', "cond", "必填。匹配“结束”告警，例如重连"],
       ["key", "配对字段", "conn", "short", "用哪个字段区分是哪一个断了；留空表示整条规则只跟踪一件事"],
       ["key_regex", "截取正则", "^(.*)#\\d+$", "short", "从配对字段的值里取第一个括号的部分作为键；留空表示用整个值"],
       ["within", "等待时限", "1m", "short", "“开始”后这么久没等到“结束”就报"],
@@ -1402,16 +1471,17 @@ function markAggDirty() { $("agg-dirty").className = "dirty" + (aggJSON() !== sa
 
 function loadAggs() {
   return api("/api/aggregates").then(function (r) {
-    if (r.status === 404) { $("agg-none").hidden = false; return null; }
-    if (!r.ok) { return failed(r).then(function () { return null; }); }
-    return r.json();
-  }).then(function (list) {
-    if (!list) { return; }
-    aggList = list;
-    savedAggs = aggJSON();
-    $("agg-card").hidden = false;
-    $("agg-test-card").hidden = false;
-    renderAggs();
+    if (!r.ok) { return failed(r, loadAggs); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      noteReload(d.reload_error);
+      var arr = [];
+      try { arr = JSON.parse(d.aggregates || "[]"); } catch (e) { arr = []; }
+      if (!Array.isArray(arr)) { arr = []; }
+      aggList = arr;
+      savedAggs = aggJSON();
+      renderAggs();
+    });
   });
 }
 
@@ -1432,7 +1502,7 @@ function setAgg(rule, key, kind, raw) {
 function renderAggs() {
   var box = $("aggs");
   box.textContent = "";
-  if (aggList.length === 0) { box.appendChild(el("li", "empty", "还没有聚合规则：告警不经聚合，直接进入“渠道与规则”")); }
+  if (aggList.length === 0) { box.appendChild(el("li", "empty", "还没有聚合规则：告警不经聚合，直接进入分发规则")); }
   aggList.forEach(function (rule, i) {
     var t = AGG_TYPES[rule.type] || AGG_TYPES.window_burst;
     var li = el("li", "agg " + rule.type);
@@ -1462,6 +1532,10 @@ function renderAggs() {
     top.appendChild(el("span", "sp"));
     top.appendChild(btn("↑", "icon", function () { aggSwap(i, i - 1); }, "上移"));
     top.appendChild(btn("↓", "icon", function () { aggSwap(i, i + 1); }, "下移"));
+    top.appendChild(btn("复制", "icon", function () {
+      aggList.splice(i + 1, 0, JSON.parse(JSON.stringify(rule)));
+      renderAggs(); markAggDirty();
+    }, "复制这条规则，改个名字保存"));
     top.appendChild(btn("删除", "danger", function () { aggList.splice(i, 1); renderAggs(); markAggDirty(); }));
     li.appendChild(top);
     li.appendChild(el("div", "what", t.what));
@@ -1486,6 +1560,15 @@ function renderAggs() {
         wrap.appendChild(cb);
         wrap.appendChild(document.createTextNode("超限后每条都告警"));
         cbox.appendChild(wrap);
+        return;
+      }
+      if (f[3] === "cond") {
+        var cfield = field("w4", f[1], f[4]);
+        var ed = condEditor(rule[f[0]] || "", function (expr) {
+          if (expr === "") { delete rule[f[0]]; } else { rule[f[0]] = expr; }
+          markAggDirty();
+        });
+        cfield.appendChild(ed.node);
         return;
       }
       var wide = f[3] === "text" || f[3] === "list";
@@ -1534,11 +1617,14 @@ function aggSwap(a, b) {
 }
 
 function saveAggs() {
-  api("/api/aggregates", { method: "PUT", body: aggJSON() }).then(function (r) {
-    if (!r.ok) { return failed(r); }
-    savedAggs = aggJSON();
-    markAggDirty();
-    toast("聚合规则已保存，下一轮发送生效");
+  api("/api/aggregates", { method: "PUT", body: JSON.stringify({ base: digest, aggregates: aggList }) }).then(function (r) {
+    if (!r.ok) { return failed(r, loadAggs); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      savedAggs = aggJSON();
+      markAggDirty();
+      toast("聚合规则已保存，下一轮发送生效");
+    });
   });
 }
 
@@ -1559,8 +1645,338 @@ $("agg-add").onclick = function () {
 $("agg-save").onclick = saveAggs;
 $("agg-reload").onclick = loadAggs;
 $("agg-test").onclick = testAggs;
-loadAggs();
 
+// ---------------------------------------------------------------- basic settings
+
+var setItems = [];   // GET /api/settings items as last loaded
+var setInputs = {};  // key -> input or select
+var fixedMap = {};   // key -> value of the read-only items
+
+function loadSettings() {
+  return api("/api/settings").then(function (r) {
+    if (!r.ok) { return failed(r, loadSettings); }
+    return r.json().then(function (view) {
+      setDigest(view.digest);
+      noteReload(view.reload_error);
+      setItems = view.items;
+      fixedMap = {};
+      (view.fixed || []).forEach(function (f) { fixedMap[f.key] = f.value; });
+      renderSettings(view);
+    });
+  });
+}
+
+function renderSettings(view) {
+  var boxes = { common: $("set-common-bd"), retry: $("set-retry-bd"), alerts: $("set-rotate-bd") };
+  Object.keys(boxes).forEach(function (k) { boxes[k].textContent = ""; });
+  setInputs = {};
+  setItems.forEach(function (s) {
+    var row = el("div", "set");
+    var meta = el("div");
+    var name = el("div", "name", s.label);
+    if (s.hint) { name.appendChild(tip(s.hint)); }
+    name.appendChild(el("code", null, s.key));
+    meta.appendChild(name);
+    row.appendChild(meta);
+    var box = el("div", "in");
+    var input;
+    if (s.kind === "bool") {
+      input = el("select");
+      [["", "默认（" + (s.default === "1" ? "开" : "关") + "）"], ["1", "开"], ["0", "关"]].forEach(function (o) {
+        var opt = el("option", null, o[1]);
+        opt.value = o[0];
+        input.appendChild(opt);
+      });
+    } else {
+      input = el("input");
+      input.placeholder = s.default === "" ? (s.kind === "tz" ? "例如 Asia/Shanghai" : "") : "默认 " + s.default;
+      if (s.kind === "int") { input.inputMode = "numeric"; }
+    }
+    input.value = s.value;
+    input.oninput = input.onchange = markSettingsDirty;
+    setInputs[s.key] = input;
+    box.appendChild(input);
+    if (s.unit) { box.appendChild(el("span", "unit", s.unit)); }
+    if (s.env_overridden) { box.appendChild(el("span", "env", "环境变量已覆盖")); }
+    row.appendChild(box);
+    boxes[s.group].appendChild(row);
+  });
+  var fixed = $("set-fixed-bd");
+  fixed.textContent = "";
+  (view.fixed || []).forEach(function (f) {
+    var label = el("div", null, f.label);
+    if (f.hint) { label.appendChild(tip(f.hint)); }
+    fixed.appendChild(label);
+    fixed.appendChild(el("code", null, f.value || "（未设置）"));
+  });
+  markSettingsDirty();
+}
+
+// settingsPatch is the changed keys, typed the way settings.json wants:
+// bool as true/false, int as a number, null clears a value.
+function settingsPatch() {
+  var out = {};
+  setItems.forEach(function (s) {
+    var v = setInputs[s.key].value.trim();
+    if (v === s.value) { return; }
+    if (s.kind === "bool") { out[s.key] = v === "" ? null : v === "1"; }
+    else if (s.kind === "int") { out[s.key] = v === "" ? null : Number(v); }
+    else { out[s.key] = v === "" ? null : v; }
+  });
+  return out;
+}
+
+function markSettingsDirty() {
+  var bad = null;
+  setItems.forEach(function (s) {
+    var v = setInputs[s.key].value.trim();
+    var changed = v !== s.value;
+    setInputs[s.key].closest(".set").className = "set" + (changed ? " changed" : "");
+    if (changed && s.kind === "int" && v !== "" && !/^\d+$/.test(v) && bad === null) { bad = s; }
+  });
+  $("set-dirty").className = "dirty" + (setItems.some(function (s) { return setInputs[s.key].value.trim() !== s.value; }) ? " on" : "");
+  return bad;
+}
+
+function saveSettings() {
+  var bad = markSettingsDirty();
+  if (bad) { toast("「" + bad.label + "」要填一个非负整数", true); return; }
+  var patch = settingsPatch();
+  if (Object.keys(patch).length === 0) { toast("没有改动"); return; }
+  api("/api/settings", { method: "PUT", body: JSON.stringify({ base: digest, settings: patch }) }).then(function (r) {
+    if (!r.ok) { return failed(r, loadSettings); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      toast("基础配置已保存，下一轮发送生效");
+      return loadSettings();
+    });
+  });
+}
+$("set-save").onclick = saveSettings;
+$("set-reload").onclick = loadSettings;
+
+// ---------------------------------------------------------------- export / import
+
+function download(url, ask) {
+  return fetch(url).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    var name = "alert-config.zip";
+    var m = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "");
+    if (m) { name = m[1]; }
+    return r.blob().then(function (b) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast("已开始下载 " + name);
+    });
+  });
+}
+
+$("exp-full").onclick = function () {
+  if (!confirm("完整导出的 ZIP 包含全部渠道密钥，请妥善保管。继续下载？")) { return; }
+  download("/api/export/full");
+};
+$("exp-red").onclick = function () { download("/api/export/redacted"); };
+
+var importFile = null;
+
+$("imp-file").onchange = function () {
+  importFile = $("imp-file").files[0] || null;
+  $("imp-apply").disabled = true;
+  $("imp-panel").textContent = "";
+};
+
+$("imp-preview").onclick = function () {
+  if (!importFile) { toast("先选择要导入的 ZIP 文件", true); return; }
+  var form = new FormData();
+  form.append("archive", importFile);
+  $("imp-panel").textContent = "";
+  api("/api/import/preview", { method: "POST", body: form }).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    return r.json().then(function (p) { renderImport(p); });
+  });
+};
+
+function renderImport(p) {
+  var box = $("imp-panel");
+  box.textContent = "";
+  var wrap = el("div", "imp-box");
+  var counts = "包含：渠道 " + p.channels + " · 规则 " + p.rules + " · 聚合 " + p.aggregates + " · 模板 " + p.templates +
+    "；导出时间 " + fmtTime(p.exported_at) + (p.redacted ? "；脱敏包" : "；完整包");
+  wrap.appendChild(el("div", "imp-line", counts));
+  (p.missing_credentials || []).forEach(function (c) {
+    wrap.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || zh(c.type)) + "（" + zh(c.type) + "）缺少 " + (c.missing || []).join("、") + "：导入后会停用，补上凭据再启用"));
+  });
+  (p.affected || []).forEach(function (c) {
+    var line = "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承";
+    if (p.queue_count != null) { line += "，当前积压 " + p.queue_count + " 条"; }
+    else { line += "；积压条数未知，由发送方对账"; }
+    wrap.appendChild(el("div", "imp-line warn", line));
+  });
+  if ((p.aggregates_reset || []).length) {
+    wrap.appendChild(el("div", "imp-line", "聚合规则计数将清零：" + p.aggregates_reset.join("、")));
+  }
+  if (!(p.missing_credentials || []).length && !(p.affected || []).length) {
+    wrap.appendChild(el("div", "imp-line", "没有会停用或受影响的渠道。"));
+  }
+  wrap.appendChild(el("div", "imp-line", "确认后整体覆盖当前配置（覆盖前自动备份）。"));
+  box.appendChild(wrap);
+  $("imp-apply").disabled = false;
+}
+
+$("imp-apply").onclick = function () {
+  if (!importFile) { toast("先选择要导入的 ZIP 文件", true); return; }
+  var form = new FormData();
+  form.append("archive", importFile);
+  form.append("base", digest);
+  form.append("confirm", "1");
+  $("imp-apply").disabled = true;
+  api("/api/import/apply", { method: "POST", body: form }).then(function (r) {
+    if (!r.ok) {
+      $("imp-apply").disabled = true;
+      return failed(r, loadAll);
+    }
+    return r.json().then(function (rep) {
+      setDigest(rep.digest);
+      var msg = "导入完成" + (rep.redacted ? "（脱敏包）" : "");
+      if ((rep.disabled || []).length) { msg += "；停用 " + rep.disabled.length + " 个缺凭据渠道"; }
+      if ((rep.affected || []).length) { msg += "；" + rep.affected.length + " 个渠道的重试队列已清理"; }
+      toast(msg);
+      loadAll();
+    });
+  });
+};
+
+// ---------------------------------------------------------------- backups
+
+function loadBackups() {
+  return api("/api/backups").then(function (r) {
+    if (!r.ok) { return failed(r); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      renderBackups(d.backups || []);
+    });
+  });
+}
+
+function renderBackups(backups) {
+  var list = $("bk-list");
+  list.textContent = "";
+  if (backups.length === 0) {
+    list.appendChild(el("li", "empty", "还没有版本：第一次在页面上保存后会自动留一份"));
+    return;
+  }
+  backups.forEach(function (b) {
+    var li = el("li", "bk");
+    var top = el("div", "bk-top");
+    top.appendChild(el("span", "bk-time", fmtTime(b.time)));
+    top.appendChild(el("span", "bk-sum", b.summary || ""));
+    top.appendChild(el("span", "sp"));
+    top.appendChild(btn("恢复", "", function () { previewBackup(b.name, li); }, "看这份备份会带来什么变化"));
+    li.appendChild(top);
+    var panel = el("div", "bk-panel");
+    li.appendChild(panel);
+    list.appendChild(li);
+  });
+}
+
+function previewBackup(name, li) {
+  var panel = li.querySelector(".bk-panel");
+  panel.textContent = "";
+  api("/api/backups/" + encodeURIComponent(name)).then(function (r) {
+    if (!r.ok) { return failed(r); }
+    return r.json().then(function (p) {
+      var box = el("div", "imp-box");
+      box.appendChild(el("div", "imp-line", "备份于 " + fmtTime(p.time) + "：渠道 " + p.channels + " · 规则 " + p.rules + " · 聚合 " + p.aggregates + " · 模板 " + p.templates));
+      (p.affected || []).forEach(function (c) {
+        var line = "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承";
+        if (p.queue_count != null) { line += "，当前积压 " + p.queue_count + " 条"; }
+        box.appendChild(el("div", "imp-line warn", line));
+      });
+      if ((p.aggregates_reset || []).length) {
+        box.appendChild(el("div", "imp-line", "聚合规则计数将清零：" + p.aggregates_reset.join("、")));
+      }
+      if (!(p.affected || []).length) { box.appendChild(el("div", "imp-line", "没有渠道目标变化，可以直接恢复。")); }
+      var row = el("div", "foot");
+      row.appendChild(el("span", "sp"));
+      row.appendChild(btn("取消", "", function () { panel.textContent = ""; }));
+      row.appendChild(btn("确认恢复", "primary", function () { restoreBackup(name, p, panel); }));
+      box.appendChild(row);
+      panel.appendChild(box);
+    });
+  });
+}
+
+function restoreBackup(name, preview, panel) {
+  var confirmFlag = (preview.affected || []).length > 0;
+  api("/api/backups/" + encodeURIComponent(name) + "/restore", { method: "POST", body: JSON.stringify({ base: digest, confirm: confirmFlag }) }).then(function (r) {
+    if (!r.ok) { return failed(r, loadAll); }
+    return r.json().then(function (rep) {
+      setDigest(rep.digest);
+      var msg = "已恢复 " + name + "；恢复前的配置也自动备份了一份，可再次恢复撤销";
+      if ((rep.affected || []).length) { msg += "；" + rep.affected.length + " 个渠道的重试队列已清理"; }
+      toast(msg);
+      panel.textContent = "";
+      loadAll();
+    });
+  });
+}
+
+// ---------------------------------------------------------------- pages + boot
+
+function showPage(name) {
+  if (!PAGES[name]) { name = "notify"; }
+  Object.keys(PAGES).forEach(function (p) {
+    $("page-" + p).className = "page" + (p === name ? " on" : "");
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) {
+    a.className = a.getAttribute("data-page") === name ? "on" : "";
+  });
+  show($("sub"), PAGES[name]);
+}
+Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) {
+  a.onclick = function () { location.hash = a.getAttribute("data-page"); };
+});
+window.addEventListener("hashchange", function () { showPage(location.hash.slice(1)); });
+window.onbeforeunload = function () {
+  if (document.querySelector(".dirty.on")) { return "有未保存的修改"; }
+};
+showPage(location.hash.slice(1));
+
+// loadConfig reads the whole set in one request for the first paint; the
+// per-section loaders serve the reload buttons afterwards.
+function loadConfig() {
+  return api("/api/config").then(function (r) {
+    if (!r.ok) { return failed(r); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      noteReload(d.reload_error);
+      chanState = { digest: d.digest, next_id: d.next_id, channels: d.channels, groups: d.groups, declarations: d.declarations };
+      decls = d.declarations || {};
+      templates = d.templates || [];
+      renderTplList();
+      applyRules(d.rules || []);
+      renderChannelList();
+      var arr = [];
+      try { arr = JSON.parse(d.aggregates || "[]"); } catch (e) { arr = []; }
+      if (!Array.isArray(arr)) { arr = []; }
+      aggList = arr;
+      savedAggs = aggJSON();
+      renderAggs();
+    });
+  });
+}
+
+function loadAll() {
+  loadInfo();
+  loadConfig();
+  loadSettings();
+  loadBackups();
+}
+loadAll();
 </script>
 </body>
 </html>

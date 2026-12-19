@@ -539,9 +539,26 @@ func TestWebPage(t *testing.T) {
 		t.Fatalf("content type %q", ct)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"textarea", "/api/templates", "/api/preview", "/api/channels", "/api/settings", "/api/aggregates", "基础配置", "渠道与规则", "聚合告警", "新增渠道", "编辑", "发测试消息", "showModal", "textContent", "X-Alert-Token", "localStorage", "prompt("} {
+	for _, want := range []string{
+		"textarea", "showModal", "textContent", "splitWhen",
+		// the four nav entries, the channel page first
+		"通知渠道", "分发规则与消息模板", "聚合告警", "基础配置", "必选",
+		// every API group the page drives
+		"/api/info", "/api/config", "/api/channels", "channels/test", "/api/rules",
+		"/api/templates", "/api/preview", "/api/settings", "/api/aggregates",
+		"/api/export/full", "/api/export/redacted", "/api/import/preview", "/api/backups",
+		// channel cards and their actions, the add flow, the guide
+		"添加渠道", "编辑", "复制", "停用", "接入指南", "上一步", "测试",
+	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page has no %q", want)
+		}
+	}
+	// Loopback only: no token prompt, no legacy env-based channel logic, no
+	// runtime send (that is the dispatcher's job), and no outside address.
+	for _, gone := range []string{"X-Alert-Token", "localStorage", "prompt(", "/api/preview/send", "ALERT_CHANNEL"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("page still has %q", gone)
 		}
 	}
 	if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
@@ -591,9 +608,11 @@ func (e webEnv) doToken(t *testing.T, method, path, body, host, token string) *h
 	return rec
 }
 
-// A token-gated handler serves GET / with no token, so the page can ask for one.
-// Every other request needs the header, compared in constant time: missing or
-// wrong is 401 and writes nothing, the right one is served, and Host is not checked.
+// A token-gated handler serves GET / with no token, so the browser gets a page.
+// The page itself holds no token logic any more: the loopback configuration API
+// never asks for one. Every other request still needs the header, compared in
+// constant time: missing or wrong is 401 and writes nothing, the right one is
+// served, and Host is not checked.
 func TestWebToken(t *testing.T) {
 	e := newWebToken(t, `[]`, "dummy-token")
 	if err := os.Mkdir(e.templates(), 0o755); err != nil {
@@ -601,11 +620,8 @@ func TestWebToken(t *testing.T) {
 	}
 
 	rec := e.doToken(t, http.MethodGet, "/", "", "evil.example", "")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "localStorage") {
-		t.Fatalf("page: %d, want 200 with the token prompt", rec.Code)
-	}
-	if !strings.Contains(rec.Body.String(), tokenHeader) || !strings.Contains(rec.Body.String(), "prompt(") {
-		t.Fatalf("page does not ask for a token and send %s", tokenHeader)
+	if rec.Code != 200 {
+		t.Fatalf("page: %d, want 200", rec.Code)
 	}
 
 	for _, token := range []string{"", "wrong-token"} {
