@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"testing"
@@ -40,6 +44,26 @@ type res struct {
 func alert(t *testing.T, file string, args ...string) res {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
+	cmd.Env = append(os.Environ(), "ALERTS_FILE="+file, "ALERT_SRC=", "ALERT_HOST=h1")
+	var o, e bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &o, &e
+	t0 := time.Now()
+	err := cmd.Run()
+	r := res{stdout: o.String(), stderr: e.String(), took: time.Since(t0)}
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		r.code = ee.ExitCode()
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// sendWithStdin runs the binary's send with input as stdin and ALERTS_FILE=file.
+func sendWithStdin(t *testing.T, file, input string) res {
+	t.Helper()
+	cmd := exec.Command(bin, "send")
+	cmd.Stdin = strings.NewReader(input)
 	cmd.Env = append(os.Environ(), "ALERTS_FILE="+file, "ALERT_SRC=", "ALERT_HOST=h1")
 	var o, e bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &o, &e
@@ -198,10 +222,14 @@ func TestVersionAndHelp(t *testing.T) {
 	if r := alert(t, "", "--version"); r.code != 0 || !strings.HasPrefix(r.stdout, "alert ") {
 		t.Fatal(r)
 	}
-	if r := alert(t, "", "help"); r.code != 0 || !strings.Contains(r.stdout, "alert emit") {
+	if r := alert(t, "", "help"); r.code != 0 || !strings.Contains(r.stdout, "alert emit") ||
+		!strings.Contains(r.stdout, "alert send") || !strings.Contains(r.stdout, "alert web") {
 		t.Fatal(r)
 	}
 	if r := alert(t, "", "bogus"); r.code != 2 {
+		t.Fatal(r)
+	}
+	if r := alert(t, ""); r.code != 2 {
 		t.Fatal(r)
 	}
 }
@@ -338,41 +366,168 @@ func TestRunUnwritableDoesNotDelay(t *testing.T) {
 	}
 }
 
-// ------------------------------------------------------------------ units
+// ------------------------------------------------------------------ send
 
-func TestParseEmitArgs(t *testing.T) {
-	kind, kv, probs := parseEmitArgs([]string{"k", "a=1", "b:=2", ":=x", "=y", "c:=nope"})
-	if kind != "k" || len(probs) != 3 || fmt.Sprintf("%s", kv) != "[a 1 b 2 c nope _args [:=x =y]]" {
-		t.Fatal(kind, kv, probs)
+func TestSendTextJSONAndPipeProduceLegalRecords(t *testing.T) {
+	f := tmpFile(t)
+	r := alert(t, f, "send", "--src", "cron", "disk almost full on /data")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatal(r)
 	}
-}
+	_, m := readOne(t, f)
+	if m["kind"] != "message" || m["src"] != "cron" || m["host"] != "h1" ||
+		m["message"] != "disk almost full on /data" || !strings.HasPrefix(fmt.Sprint(m["ts"]), "20") {
+		t.Fatal(m)
+	}
 
-func TestTailBuffer(t *testing.T) {
-	tb := &tailBuffer{lines: 2, max: 10}
-	tb.Write([]byte("aaa\nbbb\n"))
-	tb.Write([]byte("ccc\n"))
-	if s := tb.String(); s != "bbb\nccc" {
-		t.Fatalf("%q", s)
+	// A single JSON object keeps its business fields as they are.
+	f = tmpFile(t)
+	if r := alert(t, f, "send", `{"kind":"deploy","app":"api","ok":true}`); r.code != 0 || r.stderr != "" {
+		t.Fatal(r)
 	}
-	tb.Write([]byte(strings.Repeat("x", 30)))
-	if s := tb.String(); s != strings.Repeat("x", 10) {
-		t.Fatalf("%q", s)
+	if line, _ := readOne(t, f); line != `{"kind":"deploy","app":"api","ok":true}` {
+		t.Fatal(line)
 	}
-}
 
-func TestQuoteArgs(t *testing.T) {
-	if s := quoteArgs([]string{"ls", "-l", "a b", "it's", ""}); s != `ls -l 'a b' 'it'\''s' ''` {
-		t.Fatal(s)
+	// With no arguments, stdin is read: one alert per non-empty line.
+	f = tmpFile(t)
+	cmd := exec.Command(bin, "send")
+	cmd.Stdin = strings.NewReader("first line\n\nsecond line\n")
+	cmd.Env = append(os.Environ(), "ALERTS_FILE="+f, "ALERT_SRC=", "ALERT_HOST=h1")
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestHasFlag(t *testing.T) {
-	for args, want := range map[string]bool{
-		"--strict k": true, "--src s --strict k": true, "-strict=true": true,
-		"k --strict": false, "--src --strict k": false, "-- --strict": false,
-	} {
-		if hasFlag(strings.Fields(args), "strict") != want {
-			t.Error(args)
+	ls := readLines(t, f)
+	if len(ls) != 2 {
+		t.Fatal(ls)
+	}
+	for i, want := range []string{"first line", "second line"} {
+		var m map[string]any
+		if json.Unmarshal([]byte(ls[i]), &m) != nil || m["message"] != want {
+			t.Fatal(ls[i])
 		}
 	}
+
+	// stdin with one JSON object per line keeps each line structured.
+	f = tmpFile(t)
+	cmd = exec.Command(bin, "send")
+	cmd.Stdin = strings.NewReader("{\"a\":1}\n{\"b\":2}\n")
+	cmd.Env = append(os.Environ(), "ALERTS_FILE="+f)
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if ls := readLines(t, f); len(ls) != 2 || ls[0] != `{"a":1}` || ls[1] != `{"b":2}` {
+		t.Fatal(ls)
+	}
+
+	// Several text arguments are one message.
+	f = tmpFile(t)
+	if r := alert(t, f, "send", "job", "5", "failed"); r.code != 0 {
+		t.Fatal(r)
+	}
+	if _, m := readOne(t, f); m["message"] != "job 5 failed" {
+		t.Fatal(m)
+	}
 }
+
+func TestSendNeverBreaksTheCaller(t *testing.T) {
+	f := tmpFile(t)
+	// An argument that looks like an object but is not one is sent as text.
+	if r := alert(t, f, "send", `{"broken`); r.code != 0 || !strings.Contains(r.stderr, "sent as text") {
+		t.Fatal(r)
+	}
+	if _, m := readOne(t, f); m["message"] != `{"broken` {
+		t.Fatal(m)
+	}
+	// Empty input sends nothing but still exits 0.
+	f = tmpFile(t)
+	r := sendWithStdin(t, f, "\n \n")
+	if r.code != 0 || !strings.Contains(r.stderr, "no input") {
+		t.Fatal(r)
+	}
+	if ls := readLines(t, f); ls != nil {
+		t.Fatal(ls)
+	}
+	// An unwritable file warns and exits 0 quickly; --strict makes it exit 1.
+	r = alert(t, "/nonexistent-dir/alerts.ndjson", "send", "k")
+	if r.code != 0 || !strings.Contains(r.stderr, "not written") || r.took > 1500*time.Millisecond {
+		t.Fatal(r)
+	}
+	if r := alert(t, "/nonexistent-dir/alerts.ndjson", "send", "--strict", "k"); r.code != 1 {
+		t.Fatal(r)
+	}
+	// --strict reports invalid input with exit 2 and writes nothing.
+	f = tmpFile(t)
+	if r := alert(t, f, "send", "--strict", `{"broken`); r.code != 2 {
+		t.Fatal(r)
+	}
+	if ls := readLines(t, f); ls != nil {
+		t.Fatal(ls)
+	}
+}
+
+// ------------------------------------------------------------------ web
+
+func TestWebBadArgs(t *testing.T) {
+	for _, args := range [][]string{
+		{"web", "a", "b"},
+		{"web", "--port", "abc"},
+		{"web", "--port", "70000"},
+		{"web", "user@host", "--port", "0"},
+	} {
+		if r := alert(t, tmpFile(t), args...); r.code != 2 || r.stdout != "" {
+			t.Fatal(args, r)
+		}
+	}
+	if r := alert(t, tmpFile(t), "web", "--help"); r.code != 0 || !strings.Contains(r.stdout, "alert web") {
+		t.Fatal(r)
+	}
+}
+
+// The local web listens on 127.0.0.1, serves until it is signalled, and exits 0.
+func TestWebLocalBinary(t *testing.T) {
+	cmd := exec.Command(bin, "web", "--port", "0")
+	cmd.Env = append(os.Environ(), "ALERTS_FILE=")
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var e bytes.Buffer
+	cmd.Stderr = &e
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	url := ""
+	sc := bufio.NewScanner(out)
+	for sc.Scan() {
+		if u := serveURL.FindString(sc.Text()); u != "" {
+			url = u
+			break
+		}
+	}
+	if url == "" {
+		t.Fatalf("no web address on stdout: %v", sc.Err())
+	}
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(body), "alert web") {
+		t.Fatal(resp.StatusCode, string(body))
+	}
+	t0 := time.Now()
+	cmd.Process.Signal(syscall.SIGTERM)
+	if err := cmd.Wait(); err != nil {
+		t.Fatal(err, e.String())
+	}
+	if time.Since(t0) > 3*time.Second {
+		t.Fatal("web took too long to stop")
+	}
+	if _, err := http.Get(url); err == nil {
+		t.Fatal("web still serving after SIGTERM")
+	}
+}
+
+var serveURL = regexp.MustCompile(`http://127\.0\.0\.1:\d+`)

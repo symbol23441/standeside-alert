@@ -1,9 +1,10 @@
-package main
+package cli
 
 import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -25,7 +26,12 @@ const (
 // process group), so it may see SIGINT twice; for cron and scripts it sees it once.
 var forwarded = []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT}
 
-func cmdRun(args []string) int {
+// Run runs the command given on the command line with stdin/stdout/stderr passed
+// through and exits with its status (128+N if killed by signal N). If it fails,
+// cannot start or is killed, one alert is emitted with cmd, exit_code, signal,
+// duration_ms and the output tail.
+func Run(args []string, s Streams) int {
+	s = s.withDefaults()
 	var c common
 	kind, tailN := defaultRunKind, defaultTail
 	fs := newFlagSet("run")
@@ -35,12 +41,12 @@ func cmdRun(args []string) int {
 	var argv []string
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
-			fmt.Print(usage)
+			fmt.Fprint(s.Stdout, usage)
 			return 0
 		}
 		// A bad alert flag must not stop the job: run what follows "--" with defaults.
 		// Without "--" it is unknowable where the command starts, so nothing is run.
-		warn("run: %v; using default alert settings (the command runs only if it follows --)", err)
+		warn(s.Stderr, "run: %v; using default alert settings (the command runs only if it follows --)", err)
 		c, kind, tailN = common{}, defaultRunKind, defaultTail
 		for i, a := range args {
 			if a == "--" {
@@ -52,7 +58,7 @@ func cmdRun(args []string) int {
 		argv = fs.Args()
 	}
 	if len(argv) == 0 {
-		warn("run: missing <command>\n\n%s", usage)
+		warn(s.Stderr, "run: missing <command>\n\n%s", usage)
 		return 2
 	}
 	if kind == "" {
@@ -68,13 +74,13 @@ func cmdRun(args []string) int {
 	// a caught signal is reset to its default on exec, an ignored one would be inherited.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 
-	r := runCommand(argv, tailN)
+	r := runCommand(argv, tailN, s)
 	if r.code == 0 {
 		return 0
 	}
 	w := c.writer()
 	if !w.Emit(kind, r.fields(argv)...) || !w.Flush(flushTimeout) {
-		warn("alert not written to %s", alertsFile(c.file))
+		warn(s.Stderr, "alert not written to %s", alertsFile(c.file))
 	}
 	return r.code
 }
@@ -89,18 +95,18 @@ type result struct {
 
 // runCommand runs argv with stdio passed through, forwarding signals, and keeps the last
 // tailN lines of output.
-func runCommand(argv []string, tailN int) result {
+func runCommand(argv []string, tailN int, s Streams) result {
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Stdin = os.Stdin
+	cmd.Stdin = s.Stdin
 	var tail *tailBuffer
 	if tailN > 0 {
 		tail = &tailBuffer{lines: tailN, max: tailMaxBytes}
-		cmd.Stdout = passWriter{os.Stdout, tail}
-		cmd.Stderr = passWriter{os.Stderr, tail}
+		cmd.Stdout = passWriter{s.Stdout, tail}
+		cmd.Stderr = passWriter{s.Stderr, tail}
 		// A background grandchild may hold the pipes open; do not wait for it after exit.
 		cmd.WaitDelay = time.Second
 	} else {
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		cmd.Stdout, cmd.Stderr = s.Stdout, s.Stderr
 	}
 
 	sigs := make(chan os.Signal, 8)
@@ -119,8 +125,8 @@ func runCommand(argv []string, tailN int) result {
 	go func() {
 		for {
 			select {
-			case s := <-sigs:
-				_ = cmd.Process.Signal(s)
+			case sg := <-sigs:
+				_ = cmd.Process.Signal(sg)
 			case <-done:
 				return
 			}
@@ -177,7 +183,7 @@ func (r result) fields(argv []string) []any {
 // passWriter copies output to the terminal and the tail. It never fails, so a closed
 // stdout cannot stop the copy and leave the child blocked on a full pipe.
 type passWriter struct {
-	out  *os.File
+	out  io.Writer
 	tail *tailBuffer
 }
 
@@ -212,9 +218,9 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 
 func (t *tailBuffer) String() string {
 	t.mu.Lock()
-	s := strings.ToValidUTF8(string(t.buf), "�")
+	sg := strings.ToValidUTF8(string(t.buf), "�")
 	t.mu.Unlock()
-	ls := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	ls := strings.Split(strings.TrimRight(sg, "\n"), "\n")
 	if len(ls) > t.lines {
 		ls = ls[len(ls)-t.lines:]
 	}
@@ -242,9 +248,9 @@ var signalNames = map[syscall.Signal]string{
 	syscall.SIGTERM: "SIGTERM",
 }
 
-func signalName(s syscall.Signal) string {
-	if n, ok := signalNames[s]; ok {
+func signalName(sg syscall.Signal) string {
+	if n, ok := signalNames[sg]; ok {
 		return n
 	}
-	return fmt.Sprintf("signal %d", int(s))
+	return fmt.Sprintf("signal %d", int(sg))
 }
