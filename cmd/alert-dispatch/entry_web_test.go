@@ -67,7 +67,7 @@ func TestWebLocalServesStorePage(t *testing.T) {
 	}()
 
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
-	waitFor(t, "the web to listen", 5*time.Second, func() bool {
+	waitForEntry(t, "the web to listen", 5*time.Second, func() bool {
 		c, err := net.DialTimeout("tcp", addr, 200*time.Millisecond)
 		if err != nil {
 			return false
@@ -110,7 +110,7 @@ func TestWebLocalServesStorePage(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the signal did not stop the standalone web")
 	}
-	waitFor(t, "the web to close", 5*time.Second, func() bool {
+	waitForEntry(t, "the web to close", 5*time.Second, func() bool {
 		_, err := net.DialTimeout("tcp", addr, 200*time.Millisecond)
 		return err != nil
 	})

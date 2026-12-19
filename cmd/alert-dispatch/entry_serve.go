@@ -28,23 +28,13 @@ import (
 	"standeside-alert/trigger/go/alertwriter"
 )
 
-// resident is the long-running sender the foreground runs. The resident
-// module (resident.go, developed separately) provides the implementation;
-// the entry only depends on Run.
 type resident interface {
-	Run(ctx context.Context) error
+	Run(context.Context) error
 }
 
-// newResident is the factory seam between this entry and the resident
-// module. The integration wires it to the module's constructor
-//
-//	NewResident(store *config.Store, alertsFile string) (*Resident, error)
-//
-// once resident.go lands; *Resident satisfies the interface with its
-// Run(ctx) error. It is nil until then, and the foreground refuses to start
-// without it — loudly: a build without the sender must not sit there looking
-// like a working installation.
-var newResident func(store *conf.Store, alertsFile string) (resident, error)
+var residentFactory = func(store *conf.Store, alertsFile string) (resident, error) {
+	return NewResident(store, alertsFile)
+}
 
 // exePath is where the running program is, the anchor of the local mode's
 // data/ directory. A variable so a test can pin the location.
@@ -131,22 +121,18 @@ func runForeground(o foregroundOptions) int {
 		// come from Settings.Resolved, which reads the environment.
 		os.Setenv("ALERTS_FILE", alertsFile)
 	}
-	if newResident == nil {
-		warn(s.Stderr, "the resident sender is not wired into this build (newResident is nil): nothing would consume %s; refusing to start — nothing is running", alertsFile)
-		return 1
-	}
-	res, err := newResident(store, alertsFile)
-	if err != nil {
-		warn(s.Stderr, "cannot start the resident sender: %v", err)
-		return 1
-	}
-
 	// The alerts file exists before the first writer needs it; the local
 	// mode's data/ directory may not exist yet either.
 	if err := os.MkdirAll(filepath.Dir(alertsFile), 0o755); err != nil {
 		warn(s.Stderr, "cannot create the alerts directory %s: %v", filepath.Dir(alertsFile), err)
 	}
 	ensureAlertsFile(alertsFile)
+
+	res, err := residentFactory(store, alertsFile)
+	if err != nil {
+		warn(s.Stderr, "cannot start the resident sender: %v", err)
+		return 1
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -280,4 +266,23 @@ func resolveAlertsFile(store *conf.Store, mode foregroundMode) (path string, inj
 		warn(os.Stderr, "cannot locate the program for the local data directory; using %s", alertwriter.DefaultPath)
 	}
 	return alertwriter.DefaultPath, true
+}
+
+// Prefer the running local experience only while it holds its data lock.
+// An explicit --file later in args wins, as does ALERTS_FILE.
+func localSendArgs(args []string) []string {
+	exe, err := exePath()
+	if err != nil || os.Getenv("ALERTS_FILE") != "" {
+		return args
+	}
+	path := filepath.Join(filepath.Dir(exe), "data", "alerts.ndjson")
+	f, err := os.Open(filepath.Join(filepath.Dir(path), ".alert-dispatch.state.lock"))
+	if err != nil {
+		return args
+	}
+	defer f.Close()
+	if syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB) == syscall.EWOULDBLOCK {
+		return append([]string{"--file", path}, args...)
+	}
+	return args
 }

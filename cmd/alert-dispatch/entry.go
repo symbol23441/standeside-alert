@@ -96,7 +96,7 @@ func entryMain(argv []string, s cli.Streams) int {
 	case "run":
 		return cli.Run(args[1:], s)
 	case "send":
-		return cli.Send(args[1:], s)
+		return cli.Send(localSendArgs(args[1:]), s)
 	case "web":
 		return entryWeb(args[1:], s)
 	case "serve":

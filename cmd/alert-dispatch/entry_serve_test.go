@@ -61,7 +61,7 @@ func (f *fakeResident) Run(ctx context.Context) error {
 	return nil
 }
 
-// fakeFactory is the injected newResident. It records the store and the
+// fakeFactory is the injected residentFactory. It records the store and the
 // alerts file the entry resolved, and can fail on purpose. built closes
 // once the factory ran, which is the sync point for reading res.
 type fakeFactory struct {
@@ -78,8 +78,8 @@ func installFactory(t *testing.T, f *fakeFactory) {
 	if f.built == nil {
 		f.built = make(chan struct{})
 	}
-	old := newResident
-	newResident = func(store *conf.Store, alertsFile string) (resident, error) {
+	old := residentFactory
+	residentFactory = func(store *conf.Store, alertsFile string) (resident, error) {
 		f.gotStore, f.gotAlerts = store, alertsFile
 		if f.buildErr != nil {
 			close(f.built)
@@ -91,7 +91,7 @@ func installFactory(t *testing.T, f *fakeFactory) {
 		close(f.built)
 		return f.res, nil
 	}
-	t.Cleanup(func() { newResident = old })
+	t.Cleanup(func() { residentFactory = old })
 }
 
 // signalWaiter replaces the foreground's signal source with a channel the
@@ -111,7 +111,7 @@ func signalWaiter(t *testing.T) chan<- os.Signal {
 }
 
 // waitFor runs cond until it holds or the timeout passes.
-func waitFor(t *testing.T, what string, timeout time.Duration, cond func() bool) {
+func waitForEntry(t *testing.T, what string, timeout time.Duration, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -161,34 +161,6 @@ func runForegroundAsync(o foregroundOptions) <-chan int {
 // port.
 func serveSettings(alerts string) string {
 	return fmt.Sprintf(`{"alerts_file": %q, "web_listen": "127.0.0.1:0"}`, alerts)
-}
-
-// The seam must be wired before serve starts anything. A build without the
-// resident refuses loudly, touches no file, and starts no web.
-func TestForegroundWithoutFactoryRefuses(t *testing.T) {
-	if newResident != nil {
-		t.Fatalf("newResident is already wired in this build: %T", newResident)
-	}
-	dir := t.TempDir()
-	alerts := filepath.Join(t.TempDir(), "alerts.ndjson")
-	writeSettings(t, dir, serveSettings(alerts))
-	var out, errb bytes.Buffer
-	code := runForeground(foregroundOptions{
-		mode: modeServe, dir: dir,
-		streams: cli.Streams{Stdout: &out, Stderr: &errb},
-	})
-	if code != 1 {
-		t.Fatalf("code = %d, want 1", code)
-	}
-	if !strings.Contains(errb.String(), "newResident is nil") || !strings.Contains(errb.String(), "refusing") {
-		t.Fatalf("stderr %q", errb.String())
-	}
-	if _, err := os.Stat(alerts); !os.IsNotExist(err) {
-		t.Fatal("the alerts file was created although nothing is wired")
-	}
-	if strings.Contains(out.String(), "web: serving") {
-		t.Fatal("the web started although nothing is wired")
-	}
 }
 
 // A factory that cannot build the resident is a loud start failure, too.
@@ -250,7 +222,7 @@ func TestForegroundServeRunsResidentAndWeb(t *testing.T) {
 		t.Fatal("the factory was never called")
 	}
 	waitForResident(t, f)
-	waitFor(t, "the web banner", 5*time.Second, func() bool {
+	waitForEntry(t, "the web banner", 5*time.Second, func() bool {
 		return strings.Contains(out.String(), "web: serving http://127.0.0.1:")
 	})
 	url := strings.TrimSpace(strings.TrimPrefix(
@@ -291,7 +263,7 @@ func TestForegroundServeRunsResidentAndWeb(t *testing.T) {
 	if !strings.Contains(out.String(), "stopping") {
 		t.Fatalf("no stop line: %s", out.String())
 	}
-	waitFor(t, "the web to close", 5*time.Second, func() bool {
+	waitForEntry(t, "the web to close", 5*time.Second, func() bool {
 		_, err := http.Get(url)
 		return err != nil
 	})
