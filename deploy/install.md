@@ -114,13 +114,14 @@ journalctl --user -u alert.service -n 50 --no-pager
 
 ## 6. 升级与从旧版本迁移
 
-**v0.3.0 之间升级**：把新程序放到同一位置替换旧文件（服务的 `ExecStart` 是绝对路径，文件名不变即可），然后 `~/alert/alert restart`。游标、重试队列、聚合计数存在版本化的状态文件里，配置和运行数据全部保留。
+**从 v0.3.0 升级到兼容版本**时，将新程序放到同一目录，校验后通过重命名替换原程序，再执行 `~/alert/alert restart`。服务按绝对路径启动，配置、游标、重试队列和聚合计数继续沿用。
 
-**从 v0.2.x 或更早升级**（旧版是 `alert-dispatch` + 每分钟定时器 + env 文件）：程序结构变了，v0.3.0 不做自动迁移，按首次安装装好新版后：
+**从 v0.2.x 或更早版本切换**需要手动迁移。建议在干净环境验证新版。部署脚本 `deploy/setup.sh` 检测到旧单元、无版本的状态文件或尚未迁移的旧配置时会中止。不要让两代发送方同时消费同一个告警文件。
 
-- 旧配置目录里的 `rules.json`、`aggregates.json` 和 `templates/` 格式未变，直接拷进新配置目录即可继续用；渠道和运行参数（旧 env 文件里的 `ALERT_CHANNEL`、`ALERT_TZ` 等）需要在网页上重新添加。
-- 旧版停掉：`systemctl --user disable --now alert-dispatch.timer`，并删除 `~/.config/systemd/user/` 下的 `alert-dispatch.service`、`alert-dispatch.timer`。
-- 旧版的状态文件 `/var/log/alerts/.alert-dispatch.state`（无 `version` 字段）新版不识别：程序会拒绝启动并保护原文件，按报错提示把它移走归档即可。移走后游标从零开始，告警文件里已有的历史会被当作新告警重发一遍；不想重发，就在移走状态文件的同时把旧告警文件也归档（`mv alerts.ndjson alerts.ndjson.old`），写入方下次写入会自动新建文件。
+1. 切换前暂停写入，核对旧版积压和重试情况。执行 `systemctl --user disable --now alert-dispatch.timer`，等正在运行的发送任务结束。备份原程序、配置、服务单元、告警文件及状态文件，再移走旧单元并执行 `systemctl --user daemon-reload`。
+2. 将旧告警文件与对应的 `.alert-dispatch.state` 一起归档。新版无法继承旧游标和待重试消息。只移走状态文件会导致已有记录被重新处理。
+3. 在新目录按首次安装步骤启动。重新配置渠道和运行参数，再迁移模板和规则。核对规则引用的渠道编号。新版聚合默认拦截匹配的原始告警，需要保留原始告警时显式设置 `"original": "keep"`。
+4. 确认测试告警到达目标渠道后恢复业务写入。没有启用渠道时发送方仍会推进游标。
 
 ## 7. 监控服务异常退出
 
