@@ -39,7 +39,7 @@ func entryWeb(args []string, s cli.Streams) int {
 	// Local mode: the real page, on the store, loopback only. cli.Web
 	// reports a taken port and exits without opening the browser — a wrong
 	// port must not land on someone else's service.
-	return cli.Web(rest, s, cli.WebExtras{Handler: NewConfigHandler(store), Signals: webSignals})
+	return cli.Web(rest, s, cli.WebExtras{Handler: NewRuntimeHandler(store, nil), Signals: webSignals})
 }
 
 // webTarget splits web arguments into the --config-dir value, the optional

@@ -151,7 +151,8 @@ func runForeground(o foregroundOptions) int {
 		close(stopped)
 	}()
 
-	web := startForegroundWeb(store, o, s)
+	sender, _ := res.(*Resident)
+	web := startForegroundWeb(store, sender, o, s)
 	printForegroundBanner(store, alertsFile, web, o, s)
 
 	runErr := res.Run(ctx)
@@ -188,7 +189,7 @@ type foregroundWeb struct {
 // zero foregroundWeb: the sender keeps delivering without the page. A
 // non-loopback address is refused outright — the page is login-free, so it
 // must never reach beyond this machine.
-func startForegroundWeb(store *conf.Store, o foregroundOptions, s cli.Streams) foregroundWeb {
+func startForegroundWeb(store *conf.Store, sender *Resident, o foregroundOptions, s cli.Streams) foregroundWeb {
 	res := store.Current().Settings.Resolved(os.Getenv)
 	on := res.Web
 	switch strings.ToLower(o.web) {
@@ -211,7 +212,7 @@ func startForegroundWeb(store *conf.Store, o foregroundOptions, s cli.Streams) f
 		warn(s.Stderr, "web: cannot listen on %s (%v); the sender keeps delivering without the web — free the port or change web_listen", listen, err)
 		return foregroundWeb{}
 	}
-	srv := &http.Server{Handler: NewConfigHandler(store)}
+	srv := &http.Server{Handler: NewRuntimeHandler(store, sender)}
 	go func() { _ = srv.Serve(ln) }()
 	return foregroundWeb{srv: srv, url: "http://" + ln.Addr().String()}
 }
