@@ -285,6 +285,26 @@
   .bk .bk-top .sp { flex: 1; }
   .bk-panel { margin-top: 10px; }
 
+  /* runtime mode, status and test-alert dialogs */
+  #rt-status-dialog { width: min(760px, calc(100vw - 32px)); }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; font-size: 13px; }
+  .kv b { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .rs-sec { margin-top: 14px; }
+  .rs-sec h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; }
+  .warnbox { border: 1px solid var(--danger); background: var(--danger-soft); color: var(--danger); border-radius: 9px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; }
+  .rs-chan { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 9px; padding: 10px 12px; font-size: 13px; }
+  .rs-chan + .rs-chan { margin-top: 8px; }
+  .rs-chan.off { border-left-color: var(--line-strong); opacity: .75; }
+  .rs-chan .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .rs-chan .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .rs-chan .sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .rs-orphan { border: 1px solid var(--warn); border-radius: 9px; padding: 8px 12px; font-size: 12.5px; color: var(--warn); }
+  .rs-orphan + .rs-orphan { margin-top: 8px; }
+  .trace { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+  .trace li { display: flex; gap: 8px; align-items: baseline; }
+  .trace .t { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .trace .badge { flex: none; }
+
   /* toast */
   #toast { position: fixed; right: 20px; bottom: 20px; max-width: min(520px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 9px; font-size: 13px; white-space: pre-wrap; box-shadow: 0 6px 24px rgba(0,0,0,.18); opacity: 0; transform: translateY(8px); transition: .18s; pointer-events: none; z-index: 10; }
   #toast.on { opacity: 1; transform: none; pointer-events: auto; }
@@ -296,8 +316,10 @@
 <header><div class="in">
   <span class="dot"></span>
   <h1>告警配置</h1>
+  <span class="badge" id="mode-badge" hidden></span>
   <span class="sub" id="sub"></span>
   <span class="sp"></span>
+  <button id="rt-status" type="button" hidden>运行状态</button>
   <span class="sub" id="meta"></span>
 </div></header>
 
@@ -315,6 +337,7 @@
 <div class="page" id="page-notify"><div class="col">
   <section class="card">
     <div class="hd"><h2>通知渠道</h2><span class="hint">告警发到这些地方；保存后下一轮发送生效</span><span class="sp"></span>
+      <button id="rt-test" type="button" hidden>发送测试告警</button>
       <button id="guide-btn" type="button">接入指南</button>
       <button id="add-channel" type="button" class="primary">＋ 添加渠道</button></div>
     <div class="bd">
@@ -333,6 +356,17 @@
 <dialog id="guide-dialog">
   <div class="hd"><h2>接入指南</h2><span class="sp"></span><button type="button" class="icon" id="gd-close" title="关闭">✕</button></div>
   <div class="bd" id="gd-body"></div>
+</dialog>
+
+<dialog id="rt-status-dialog">
+  <div class="hd"><h2>运行状态</h2><span class="hint" id="rs-updated"></span><span class="sp"></span><button type="button" id="rs-refresh" title="重新读取">刷新</button><button type="button" class="icon" id="rs-close" title="关闭">✕</button></div>
+  <div class="bd" id="rs-body"></div>
+</dialog>
+
+<dialog id="rt-test-dialog">
+  <div class="hd"><h2>发送测试告警</h2><span class="sp"></span><button type="button" class="icon" id="rt-close" title="关闭">✕</button></div>
+  <div class="bd" id="rt-body"></div>
+  <div class="ft"><span class="err" id="rt-err"></span><span class="sp"></span><button type="button" id="rt-unfollow" hidden>取消跟踪</button><button type="button" id="rt-cancel">关闭</button><button type="button" class="primary" id="rt-go" hidden>写入并跟踪</button></div>
 </dialog>
 
 <dialog id="agg-dialog">
@@ -570,6 +604,38 @@ function fmtTime(s) {
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
 }
 
+// fmtTimeSec is fmtTime with seconds, for sender events that land minutes
+// apart. A zero time (the sender has not done the thing yet) is not a date.
+function fmtTimeSec(s) {
+  if (!s) { return "未知"; }
+  var d = new Date(s);
+  if (!isFinite(d.getTime()) || d.getFullYear() < 2000) { return "还没有"; }
+  function p(n) { return (n < 10 ? "0" : "") + n; }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+// fmtClock is just the time of day, for trace events.
+function fmtClock(s) {
+  var d = new Date(s);
+  function p(n) { return (n < 10 ? "0" : "") + n; }
+  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+// fmtUptime says how long the sender has been up.
+function fmtUptime(ms) {
+  if (!isFinite(ms) || ms < 0) { return "未知"; }
+  var s = Math.floor(ms / 1000);
+  var out = [];
+  var d = Math.floor(s / 86400); s %= 86400;
+  var h = Math.floor(s / 3600); s %= 3600;
+  var m = Math.floor(s / 60); s %= 60;
+  if (d) { out.push(d + " 天"); }
+  if (h) { out.push(h + " 小时"); }
+  if (m) { out.push(m + " 分钟"); }
+  out.push(s + " 秒");
+  return out.join(" ");
+}
+
 // ---------------------------------------------------------------- condition editor
 //
 // Shared by dispatch rules and aggregate rules. Simple mode is field,
@@ -743,6 +809,334 @@ function loadInfo() {
     });
   });
 }
+
+// ---------------------------------------------------------------- runtime mode
+//
+// One probe decides the mode: where a sender runs in this process the page
+// is 运行模式 and /api/runtime/status answers 200; the standalone web
+// (`alert web`) edits configuration only and every runtime endpoint answers
+// 409. The standalone page names its mode and hides the sender-only
+// entries — the test alert above all, which must not be offered where
+// nothing consumes the alerts file.
+
+var RUNTIME = null;    // true 运行模式（发送方同进程）, false 独立配置模式, null 还不知道
+var lastStatus = null; // the latest /api/runtime/status payload, for the popup
+
+function applyMode() {
+  var badge = $("mode-badge");
+  if (RUNTIME === null) { badge.hidden = true; return; }
+  if (RUNTIME) {
+    badge.className = "badge ok";
+    show(badge, "运行模式");
+    badge.title = "发送方和本页面在同一进程里运行，告警每轮自动检查";
+  } else {
+    badge.className = "badge";
+    show(badge, "独立配置模式");
+    badge.title = "只编辑本机配置：不运行发送方，不消费告警文件，运行时入口不可用";
+  }
+  badge.hidden = false;
+  $("rt-test").hidden = !RUNTIME;
+  $("rt-status").hidden = !RUNTIME;
+}
+
+function detectMode() {
+  return api("/api/runtime/status").then(function (r) {
+    RUNTIME = r.ok ? true : (r.status === 409 ? false : null);
+    if (!r.ok) { applyMode(); return; }
+    return r.json().then(function (d) { lastStatus = d; applyMode(); });
+  }, function () { RUNTIME = null; applyMode(); });
+}
+
+// standaloneNow re-runs the probe when a runtime endpoint answers 409: the
+// sender is gone (the web was started standalone, or it stopped), so the
+// sender-only entries go away too.
+function standaloneNow() {
+  RUNTIME = false;
+  applyMode();
+  toast("独立配置模式：没有随本页面运行的发送方", true);
+}
+
+// ---------------------------------------------------------------- runtime status
+//
+// The sender's health in one dialog: 运行时长、最近检查、待处理与重试、
+// 配置加载结果、实际路径和各渠道的投递状态 (spec 运行和管理). It refreshes
+// itself every few seconds while open; a channel with no delivery record
+// shows 未知, never a probe message.
+
+var statusTimer = null;
+
+function openStatus() {
+  renderStatus(lastStatus);
+  $("rt-status-dialog").showModal();
+  loadStatus();
+  if (statusTimer) { clearInterval(statusTimer); }
+  statusTimer = setInterval(loadStatus, 5000);
+}
+
+function closeStatus() {
+  if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+  $("rt-status-dialog").close();
+}
+
+function loadStatus() {
+  return api("/api/runtime/status").then(function (r) {
+    if (r.status === 409) { closeStatus(); standaloneNow(); return; }
+    if (!r.ok) { show($("rs-updated"), r.status + " 读取失败"); return; }
+    return r.json().then(function (d) { lastStatus = d; renderStatus(d); });
+  }, function () { show($("rs-updated"), "网络错误"); });
+}
+
+// aggLabel translates the status aggregation string.
+function aggLabel(s) {
+  var m = /^on, (\d+) rule\(s\)$/.exec(String(s || ""));
+  if (m) { return "开（" + m[1] + " 条规则）"; }
+  return s === "off" ? "关" : String(s || "未知");
+}
+
+function renderStatus(d) {
+  var body = $("rs-body");
+  if (!d) {
+    show($("rs-updated"), "");
+    body.textContent = "";
+    body.appendChild(el("div", "placeholder", "读取中…"));
+    return;
+  }
+  show($("rs-updated"), "每 5 秒自动刷新");
+  body.textContent = "";
+
+  var kv = el("div", "kv");
+  function item(label, value) {
+    var x = el("div");
+    x.appendChild(el("b", null, label));
+    x.appendChild(el("span", null, value));
+    return x;
+  }
+  kv.appendChild(item("版本", d.version || "未知"));
+  kv.appendChild(item("运行时长", fmtUptime(new Date(d.now).getTime() - new Date(d.started_at).getTime())));
+  kv.appendChild(item("扫描周期", (d.scan_interval_ms / 1000) + " 秒"));
+  kv.appendChild(item("最近检查", fmtTimeSec(d.last_scan)));
+  kv.appendChild(item("待处理", d.pending + " 条"));
+  kv.appendChild(item("重试中", d.retrying + " 条"));
+  kv.appendChild(item("连续失败", d.consecutive_failures ? d.consecutive_failures + " 次" : "无"));
+  kv.appendChild(item("聚合", aggLabel(d.aggregation)));
+  body.appendChild(kv);
+
+  var sec = el("div", "rs-sec");
+  sec.appendChild(el("h3", null, "配置加载"));
+  if (d.config_error) {
+    var w = el("div", "warnbox");
+    show(w, "磁盘配置有误，仍在使用 " + fmtTimeSec(d.config_loaded_at) + " 加载的上一份有效配置：" + d.config_error);
+    sec.appendChild(w);
+  } else {
+    sec.appendChild(el("div", "shared", "正常：" + fmtTimeSec(d.config_loaded_at) + " 加载，配置版本 " + String(d.config_digest || "").slice(0, 8)));
+  }
+  body.appendChild(sec);
+
+  sec = el("div", "rs-sec");
+  sec.appendChild(el("h3", null, "实际路径"));
+  var fixed = el("div", "fixed");
+  [
+    ["告警文件", d.alerts_file],
+    ["状态文件", d.state_file],
+    ["配置目录", d.config_dir],
+    ["游标", d.cursor ? "inode " + d.cursor.inode + " · 偏移 " + d.cursor.offset : ""],
+    ["上次持久化", fmtTimeSec(d.last_persist) + (d.last_persist_error ? "（失败：" + d.last_persist_error + "）" : "")],
+  ].forEach(function (row) {
+    fixed.appendChild(el("div", null, row[0]));
+    fixed.appendChild(el("code", null, row[1] || "（未知）"));
+  });
+  sec.appendChild(fixed);
+  body.appendChild(sec);
+
+  sec = el("div", "rs-sec");
+  sec.appendChild(el("h3", null, "渠道投递状态"));
+  if (!(d.channels || []).length) {
+    sec.appendChild(el("div", "empty", "没有配置渠道：告警留在告警文件里，不会发出去"));
+  }
+  (d.channels || []).forEach(function (c) {
+    var card = el("div", "rs-chan" + (c.enabled ? "" : " off"));
+    var top = el("div", "top");
+    top.appendChild(el("span", "num", "#" + c.id));
+    top.appendChild(el("span", null, c.name || zh(c.type)));
+    top.appendChild(el("span", "name", c.type));
+    if (!c.enabled) { top.appendChild(el("span", "badge bad", "已停用")); }
+    if (c.error) { top.appendChild(el("span", "badge bad", "构建失败")); }
+    if (c.sending) { top.appendChild(el("span", "badge ok", "发送中")); }
+    card.appendChild(top);
+    var sub = el("div", "sub");
+    var known = (c.sent || 0) + (c.failed || 0) > 0;
+    sub.appendChild(el("span", null, "投递 " + (known ? "成功 " + c.sent + " · 失败 " + c.failed : "未知（尚无记录）")));
+    sub.appendChild(el("span", null, "积压 " + c.queued + " 条 · 重试 " + c.retrying + " 条"));
+    if (c.last_ok_at) { sub.appendChild(el("span", null, "最近成功 " + fmtTimeSec(c.last_ok_at))); }
+    if (c.last_error) { sub.appendChild(el("span", null, "最近错误：" + c.last_error + "（" + fmtTimeSec(c.last_error_at) + "）")); }
+    if (c.error) { sub.appendChild(el("span", null, "实例错误：" + c.error + "，修复前不参与投递")); }
+    card.appendChild(sub);
+    sec.appendChild(card);
+  });
+  body.appendChild(sec);
+
+  if ((d.orphans || []).length) {
+    sec = el("div", "rs-sec");
+    sec.appendChild(el("h3", null, "孤儿积压（不会投递）"));
+    d.orphans.forEach(function (o) {
+      sec.appendChild(el("div", "rs-orphan",
+        "#" + o.id + (o.name ? " " + o.name : "") + " 留有 " + o.lines + " 条积压：" + o.reason +
+        "。这些消息永远不会投递；重新导入或恢复并确认清理后才会消失。"));
+    });
+    body.appendChild(sec);
+  }
+}
+
+// ---------------------------------------------------------------- test alert + trace
+//
+// The test alert is written to the real alerts file and follows the exact
+// real path, so the dialog first says it may produce real notifications,
+// then reports the trace stage by stage (read → aggregate → rule → channel
+// → queue) with the reason for everything that waits or is filtered. The
+// follow can be cancelled; it also stops on its own once every receiver has
+// an outcome, or after a deadline that shows what the alert is waiting for.
+
+var testState = null; // {id, timer, until, stopped, done}
+var STAGE_ZH = { read: "读取", aggregate: "聚合", rule: "规则", channel: "渠道", queue: "队列" };
+var TRACE_DEADLINE_MS = 90 * 1000;
+
+function openTest() {
+  testState = null;
+  show($("rt-err"), "");
+  $("rt-go").hidden = false;
+  $("rt-unfollow").hidden = true;
+  var body = $("rt-body");
+  body.textContent = "";
+  var warn = el("div", "warnbox");
+  show(warn, "会把一条测试告警写入实际告警文件，走和业务告警完全相同的真实通路（读取、聚合、规则、渠道投递）。它按当前规则真实发送，可能产生真实通知。");
+  body.appendChild(warn);
+  var p = el("div", "gd-path");
+  p.appendChild(el("span", "label", "写入位置"));
+  p.appendChild(el("code", "", alertsPath()));
+  body.appendChild(p);
+  var lab = el("div", "label", "自定义文案（可留空）");
+  body.appendChild(lab);
+  var input = el("input");
+  input.id = "rt-msg";
+  input.placeholder = "默认：web test alert";
+  body.appendChild(input);
+  $("rt-test-dialog").showModal();
+  setTimeout(function () { input.focus(); }, 0);
+}
+
+function sendTest() {
+  var input = $("rt-msg");
+  var body = { message: input ? input.value : "" };
+  show($("rt-err"), "");
+  api("/api/runtime/test", { method: "POST", body: JSON.stringify(body) }).then(function (r) {
+    if (r.status === 409) { closeTestDialog(); standaloneNow(); return; }
+    if (!r.ok) { return failed(r); }
+    return r.json().then(startTracking);
+  }, function () { show($("rt-err"), "网络错误，没有写入"); });
+}
+
+function startTracking(d) {
+  testState = { id: d.id, timer: null, until: Date.now() + TRACE_DEADLINE_MS, stopped: false, done: false };
+  var body = $("rt-body");
+  body.textContent = "";
+  body.appendChild(el("div", "shared", "标识 " + d.id + " · 写入 " + d.alerts_file + " · 有进展就会显示在这里"));
+  var list = el("ul", "trace");
+  list.id = "rt-trace";
+  body.appendChild(list);
+  var state = el("div", "shared");
+  state.id = "rt-state";
+  show(state, "跟踪中…（长时间停在聚合窗口里的测试告警，会在这里说明它在等什么）");
+  body.appendChild(state);
+  $("rt-go").hidden = true;
+  $("rt-unfollow").hidden = false;
+  pollTrace();
+}
+
+function renderTrace(d) {
+  var list = $("rt-trace");
+  if (!list) { return; }
+  list.textContent = "";
+  (d.events || []).forEach(function (ev) {
+    var li = el("li");
+    li.appendChild(el("span", "t", fmtClock(ev.at)));
+    li.appendChild(el("span", "badge", STAGE_ZH[ev.stage] || ev.stage));
+    li.appendChild(el("span", null, ev.detail));
+    list.appendChild(li);
+  });
+}
+
+function pollTrace() {
+  if (!testState || testState.stopped) { return; }
+  api("/api/runtime/test/" + encodeURIComponent(testState.id) + "?wait=2").then(function (r) {
+    if (!testState || testState.stopped) { return; }
+    if (r.status === 404) { stopTracking("跟踪已结束：标识不存在或已过期，或发送方已重启。测试告警本身可能已经发出。"); return; }
+    if (!r.ok) { stopTracking(r.status + " 查询失败"); return; }
+    return r.json().then(function (d) {
+      if (!testState || testState.stopped) { return; }
+      renderTrace(d);
+      if (d.done) {
+        testState.done = true;
+        stopTracking("完成：每个接收方都有了结果");
+        return;
+      }
+      if (Date.now() > testState.until) {
+        var last = (d.events || []).length ? d.events[d.events.length - 1].detail : "还没有事件";
+        testState.done = true;
+        stopTracking("仍在等待，已停止自动刷新。最后状态：" + last);
+        return;
+      }
+      testState.timer = setTimeout(pollTrace, 300);
+    }, function () { stopTracking("响应格式错误，已停止跟踪"); });
+  }, function () {
+    if (!testState || testState.stopped) { return; }
+    if (Date.now() > testState.until) { testState.done = true; stopTracking("网络错误，已停止跟踪"); return; }
+    testState.timer = setTimeout(pollTrace, 2000);
+  });
+}
+
+function stopTracking(msg) {
+  if (!testState) { return; }
+  clearTimeout(testState.timer);
+  testState.stopped = true;
+  show($("rt-state"), msg);
+  $("rt-unfollow").hidden = true;
+}
+
+function unfollowTest() {
+  if (!testState || testState.stopped) { return; }
+  var id = testState.id;
+  testState.stopped = true;
+  clearTimeout(testState.timer);
+  api("/api/runtime/test/" + encodeURIComponent(id), { method: "DELETE" }).then(function () {
+    show($("rt-state"), "已取消跟踪这个测试告警。它可能仍在真实通路上处理，去渠道的群里看结果。");
+    $("rt-unfollow").hidden = true;
+  }, function () {
+    show($("rt-state"), "已停止在本页跟踪。");
+    $("rt-unfollow").hidden = true;
+  });
+}
+
+function closeTestDialog() {
+  // An unfinished trace is cancelled server-side too, so the sender's
+  // follow slots are not filled with traces nobody reads.
+  if (testState && !testState.stopped) {
+    api("/api/runtime/test/" + encodeURIComponent(testState.id), { method: "DELETE" });
+  }
+  if (testState) { clearTimeout(testState.timer); }
+  testState = null;
+  $("rt-test-dialog").close();
+}
+
+$("rt-status").onclick = openStatus;
+$("rs-refresh").onclick = loadStatus;
+$("rs-close").onclick = closeStatus;
+$("rt-status-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); closeStatus(); });
+$("rt-test").onclick = openTest;
+$("rt-go").onclick = sendTest;
+$("rt-unfollow").onclick = unfollowTest;
+$("rt-cancel").onclick = closeTestDialog;
+$("rt-close").onclick = closeTestDialog;
+$("rt-test-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); closeTestDialog(); });
 
 // ---------------------------------------------------------------- channels
 //
@@ -1056,15 +1450,23 @@ $("chan-dialog").addEventListener("cancel", function (ev) { ev.preventDefault();
 // ---------------------------------------------------------------- guide
 
 var DEFAULT_ALERTS = "/var/log/alerts/alerts.ndjson";
+// GUIDE_EXAMPLES rows are [语言, 模板, 引用方式]: the template carries
+// __ALERTS__ where the alerts file path goes, and the quoter spells the path
+// as that language's string literal, so a path with spaces (or quotes)
+// survives the copy. Shell gets POSIX single-quoting; Python, Java, Go and
+// JavaScript all accept the JSON double-quoted escapes.
 var GUIDE_EXAMPLES = [
-  ["Shell", 'echo \'{"ts":"\'"$(date -u +%FT%TZ)"\'","src":"my-app","kind":"backup_failed","msg":"rsync exit 23"}\' >> __ALERTS__'],
-  ["Python", 'import json, datetime\n\nline = json.dumps({\n    "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),\n    "src": "my-app", "kind": "backup_failed", "msg": "rsync exit 23",\n}, ensure_ascii=False)\nwith open("__ALERTS__", "a", encoding="utf-8") as f:\n    f.write(line + "\\n")'],
-  ["Java", '// 零依赖；trigger/java/AlertWriter.java 有完整封装\nimport java.nio.file.*;\nimport java.time.Instant;\n\nString line = "{\\"ts\\":\\"" + Instant.now() + "\\",\\"src\\":\\"my-app\\","\n    + "\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}";\nFiles.write(Paths.get("__ALERTS__"), (line + "\\n").getBytes("UTF-8"),\n    StandardOpenOption.CREATE, StandardOpenOption.APPEND);'],
-  ["Go", '// import os, fmt, time；trigger/go/alertwriter 有封装和 slog Handler\nf, err := os.OpenFile("__ALERTS__", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)\nif err != nil { log.Fatal(err) }\nfmt.Fprintf(f, "{\\"ts\\":%q,\\"src\\":\\"my-app\\",\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}\\n",\n    time.Now().UTC().Format(time.RFC3339))\nf.Close()'],
-  ["Node.js", 'const fs = require("fs");\nconst line = JSON.stringify({\n  ts: new Date().toISOString(), src: "my-app",\n  kind: "backup_failed", msg: "rsync exit 23",\n});\nfs.appendFileSync("__ALERTS__", line + "\\n");']
+  ["Shell", 'echo \'{"ts":"\'"$(date -u +%FT%TZ)"\'","src":"my-app","kind":"backup_failed","msg":"rsync exit 23"}\' >> __ALERTS__', function (s) { return "'" + String(s).split("'").join("'\\''") + "'"; }],
+  ["Python", 'import json, datetime\n\nline = json.dumps({\n    "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),\n    "src": "my-app", "kind": "backup_failed", "msg": "rsync exit 23",\n}, ensure_ascii=False)\nwith open("__ALERTS__", "a", encoding="utf-8") as f:\n    f.write(line + "\\n")', function (s) { return JSON.stringify(String(s)); }],
+  ["Java", '// 零依赖；trigger/java/AlertWriter.java 有完整封装\nimport java.nio.file.*;\nimport java.time.Instant;\n\nString line = "{\\"ts\\":\\"" + Instant.now() + "\\",\\"src\\":\\"my-app\\","\n    + "\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}";\nFiles.write(Paths.get("__ALERTS__"), (line + "\\n").getBytes("UTF-8"),\n    StandardOpenOption.CREATE, StandardOpenOption.APPEND);', function (s) { return JSON.stringify(String(s)); }],
+  ["Go", '// import os, fmt, time；trigger/go/alertwriter 有封装和 slog Handler\nf, err := os.OpenFile("__ALERTS__", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)\nif err != nil { log.Fatal(err) }\nfmt.Fprintf(f, "{\\"ts\\":%q,\\"src\\":\\"my-app\\",\\"kind\\":\\"backup_failed\\",\\"msg\\":\\"rsync exit 23\\"}\\n",\n    time.Now().UTC().Format(time.RFC3339))\nf.Close()', function (s) { return JSON.stringify(String(s)); }],
+  ["Node.js", 'const fs = require("fs");\nconst line = JSON.stringify({\n  ts: new Date().toISOString(), src: "my-app",\n  kind: "backup_failed", msg: "rsync exit 23",\n});\nfs.appendFileSync("__ALERTS__", line + "\\n");', function (s) { return JSON.stringify(String(s)); }]
 ];
 
 function alertsPath() { return (fixedMap && fixedMap.alerts_file) || DEFAULT_ALERTS; }
+
+// exampleText substitutes the real alerts path the way the language quotes it.
+function exampleText(ex, path) { return ex[1].split("__ALERTS__").join(ex[2](path)); }
 
 function openGuide() {
   var body = $("gd-body");
@@ -1077,14 +1479,14 @@ function openGuide() {
   body.appendChild(p);
   body.appendChild(el("div", "shared", "常用字段：ts 时间、src 来源、kind 类型、msg 说明；其他字段随意加，规则和模板都能引用。"));
   GUIDE_EXAMPLES.forEach(function (ex) {
+    var text = exampleText(ex, path);
     var box = el("div", "ex");
     var hd = el("div", "ex-hd");
     hd.appendChild(el("b", "", ex[0]));
     hd.appendChild(el("span", "sp"));
-    hd.appendChild(btn("复制", "", function () { copyText(ex[1].split("__ALERTS__").join(path)); }));
+    hd.appendChild(btn("复制", "", function () { copyText(text); }));
     box.appendChild(hd);
-    var pre = el("pre", "", ex[1].split("__ALERTS__").join(path));
-    box.appendChild(pre);
+    box.appendChild(el("pre", "", text));
     body.appendChild(box);
   });
   body.appendChild(el("div", "shared", "写入后不用重启：发送方下一轮（默认每 3 秒）就会读到。保存配置在这里改渠道，不用动代码。"));
@@ -2148,11 +2550,9 @@ function renderImport(p) {
     wrap.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || zh(c.type)) + "（" + zh(c.type) + "）缺少 " + (c.missing || []).join("、") + "：导入后会停用，补上凭据再启用"));
   });
   (p.affected || []).forEach(function (c) {
-    var line = "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承";
-    if (p.queue_count != null) { line += "，当前积压 " + p.queue_count + " 条"; }
-    else { line += "；积压条数未知，由发送方对账"; }
-    wrap.appendChild(el("div", "imp-line warn", line));
+    wrap.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承"));
   });
+  queueImpactLines(wrap, p);
   if ((p.aggregates_reset || []).length) {
     wrap.appendChild(el("div", "imp-line", "聚合规则计数将清零：" + p.aggregates_reset.join("、")));
   }
@@ -2164,28 +2564,86 @@ function renderImport(p) {
   $("imp-apply").disabled = false;
 }
 
+// queueImpactLines is the one line about queued messages: the count when
+// someone counted (the sender runs in this process), the reason when the
+// count itself failed, and the standalone answer — the running sender
+// reconciles — otherwise. queue_count is a total for all affected
+// instances, so it must not repeat on every instance's line.
+function queueImpactLines(wrap, p) {
+  if (!(p.affected || []).length) { return; }
+  if (p.queue_count != null) {
+    wrap.appendChild(el("div", "imp-line warn", "受影响渠道当前积压 " + p.queue_count + " 条；确认后只清理不再匹配的旧目标队列，其他渠道的队列不动。"));
+  } else if (p.queue_error) {
+    wrap.appendChild(el("div", "imp-line warn", "积压条数查询失败：" + p.queue_error + "；确认后同样只清理旧目标队列。"));
+  } else {
+    wrap.appendChild(el("div", "imp-line", "积压条数未知（发送方不在本进程），由发送方按「配置未变才继承」自行对账。"));
+  }
+}
+
+// renderConfirmNeed shows the 409 an unconfirmed apply gets: the fresh
+// affected list and queue count, with 确认导入 asking again.
+function renderConfirmNeed(body) {
+  var box = $("imp-panel");
+  box.textContent = "";
+  var wrap = el("div", "imp-box");
+  wrap.appendChild(el("div", "imp-line warn", body.error || "这次导入会影响排队中的消息。"));
+  (body.affected || []).forEach(function (c) {
+    wrap.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承"));
+  });
+  queueImpactLines(wrap, body);
+  wrap.appendChild(el("div", "imp-line", "确认后整体覆盖当前配置（覆盖前自动备份）。"));
+  box.appendChild(wrap);
+  $("imp-apply").disabled = false;
+}
+
 $("imp-apply").onclick = function () {
   if (!importFile) { toast("先选择要导入的 ZIP 文件", true); return; }
+  applyImport(false);
+};
+
+// applyImport posts the archive. confirm goes only after the impact was
+// shown — the preview's, or the fresh one a first 409 carries — so queued
+// messages are never cleared without the numbers being seen. The answer's
+// queue_cleared is what the confirmed clean actually removed (never a
+// queue_count); a cleaning failure is reported but the import stands.
+function applyImport(confirmed) {
   var form = new FormData();
   form.append("archive", importFile);
   form.append("base", digest);
-  form.append("confirm", "1");
+  if (confirmed) { form.append("confirm", "1"); }
   $("imp-apply").disabled = true;
   api("/api/import/apply", { method: "POST", body: form }).then(function (r) {
-    if (!r.ok) {
-      $("imp-apply").disabled = true;
-      return failed(r, loadAll);
+    if (r.status === 409) {
+      return r.json().then(function (body) {
+        if (body && (body.affected || []).length && !confirmed) {
+          renderConfirmNeed(body);
+          toast("这次导入会影响排队中的消息；请核对下面的影响后再点「确认导入」", true);
+          return;
+        }
+        setDigest(body && body.digest);
+        loadAll();
+        toast("配置已被其他程序修改，已重新读取；请重新预览导入", true);
+      });
     }
-    return r.json().then(function (rep) {
-      setDigest(rep.digest);
-      var msg = "导入完成" + (rep.redacted ? "（脱敏包）" : "");
-      if ((rep.disabled || []).length) { msg += "；停用 " + rep.disabled.length + " 个缺凭据渠道"; }
-      if ((rep.affected || []).length) { msg += "；" + rep.affected.length + " 个渠道的重试队列已清理"; }
-      toast(msg);
-      loadAll();
-    });
+    if (!r.ok) { $("imp-apply").disabled = false; return failed(r, loadAll); }
+    return r.json().then(importDone);
   });
-};
+}
+
+function importDone(rep) {
+  setDigest(rep.digest);
+  var msg = "导入完成" + (rep.redacted ? "（脱敏包）" : "");
+  if ((rep.disabled || []).length) { msg += "；停用 " + rep.disabled.length + " 个缺凭据渠道"; }
+  if (rep.queue_cleared != null) { msg += "；清理了 " + rep.queue_cleared + " 条不再匹配的积压"; }
+  else if (rep.queue_error) { msg += "；积压清理失败：" + rep.queue_error + "，发送方下一轮自行对账"; }
+  else if ((rep.affected || []).length) { msg += "；受影响渠道的旧队列由发送方下一轮对账"; }
+  toast(msg);
+  importFile = null;
+  $("imp-file").value = "";
+  $("imp-panel").textContent = "";
+  $("imp-apply").disabled = true;
+  loadAll();
+}
 
 // ---------------------------------------------------------------- backups
 
@@ -2229,10 +2687,9 @@ function previewBackup(name, li) {
       var box = el("div", "imp-box");
       box.appendChild(el("div", "imp-line", "备份于 " + fmtTime(p.time) + "：渠道 " + p.channels + " · 规则 " + p.rules + " · 聚合 " + p.aggregates + " · 模板 " + p.templates));
       (p.affected || []).forEach(function (c) {
-        var line = "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承";
-        if (p.queue_count != null) { line += "，当前积压 " + p.queue_count + " 条"; }
-        box.appendChild(el("div", "imp-line warn", line));
+        box.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承"));
       });
+      queueImpactLines(box, p);
       if ((p.aggregates_reset || []).length) {
         box.appendChild(el("div", "imp-line", "聚合规则计数将清零：" + p.aggregates_reset.join("、")));
       }
@@ -2240,26 +2697,60 @@ function previewBackup(name, li) {
       var row = el("div", "foot");
       row.appendChild(el("span", "sp"));
       row.appendChild(btn("取消", "", function () { panel.textContent = ""; }));
-      row.appendChild(btn("确认恢复", "primary", function () { restoreBackup(name, p, panel); }));
+      row.appendChild(btn("确认恢复", "primary", function () { restoreBackup(name, p, panel, false); }));
       box.appendChild(row);
       panel.appendChild(box);
     });
   });
 }
 
-function restoreBackup(name, preview, panel) {
-  var confirmFlag = (preview.affected || []).length > 0;
-  api("/api/backups/" + encodeURIComponent(name) + "/restore", { method: "POST", body: JSON.stringify({ base: digest, confirm: confirmFlag }) }).then(function (r) {
+// restoreBackup puts the version back. confirm=true goes only after the
+// affected queues were shown — normally the preview's; when the server
+// answers 409 because its own (fresher) preview finds affected queues, the
+// fresh numbers are rendered and the confirm is asked again. The answer
+// reports queue_cleared, what the confirmed clean actually removed.
+function restoreBackup(name, preview, panel, confirmed) {
+  var confirm = confirmed === true || (preview.affected || []).length > 0;
+  api("/api/backups/" + encodeURIComponent(name) + "/restore", { method: "POST", body: JSON.stringify({ base: digest, confirm: confirm }) }).then(function (r) {
+    if (r.status === 409) {
+      return r.json().then(function (body) {
+        if (body && (body.affected || []).length && !confirm) {
+          showRestoreConfirm(name, body, panel);
+          return;
+        }
+        return failed(r, loadAll);
+      });
+    }
     if (!r.ok) { return failed(r, loadAll); }
     return r.json().then(function (rep) {
       setDigest(rep.digest);
       var msg = "已恢复 " + name + "；恢复前的配置也自动备份了一份，可再次恢复撤销";
-      if ((rep.affected || []).length) { msg += "；" + rep.affected.length + " 个渠道的重试队列已清理"; }
+      if (rep.queue_cleared != null) { msg += "；清理了 " + rep.queue_cleared + " 条不再匹配的积压"; }
+      else if (rep.queue_error) { msg += "；积压清理失败：" + rep.queue_error + "，发送方下一轮自行对账"; }
+      else if ((rep.affected || []).length) { msg += "；受影响渠道的旧队列由发送方下一轮对账"; }
       toast(msg);
       panel.textContent = "";
       loadAll();
     });
   });
+}
+
+// showRestoreConfirm renders a 409 needs-confirm body in the backup's
+// panel, with the button wired to resend carrying confirm=true.
+function showRestoreConfirm(name, body, panel) {
+  panel.textContent = "";
+  var box = el("div", "imp-box");
+  box.appendChild(el("div", "imp-line warn", body.error || "这次恢复会影响排队中的消息。"));
+  (body.affected || []).forEach(function (c) {
+    box.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承"));
+  });
+  queueImpactLines(box, body);
+  var row = el("div", "foot");
+  row.appendChild(el("span", "sp"));
+  row.appendChild(btn("取消", "", function () { panel.textContent = ""; }));
+  row.appendChild(btn("确认恢复", "primary", function () { restoreBackup(name, body, panel, true); }));
+  box.appendChild(row);
+  panel.appendChild(box);
 }
 
 // ---------------------------------------------------------------- pages + boot
@@ -2308,6 +2799,7 @@ function loadAll() {
   loadConfig();
   loadSettings();
   loadBackups();
+  detectMode();
 }
 loadAll();
 </script>

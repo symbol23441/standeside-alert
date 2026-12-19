@@ -540,7 +540,7 @@ func TestWebPage(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"textarea", "showModal", "textContent", "splitWhen",
+		"textarea", "showModal", "textContent", "splitWhen", "exampleText",
 		// the four nav entries, the channel page first
 		"通知渠道", "分发规则与消息模板", "聚合告警", "基础配置", "必选",
 		// every API group the page drives
@@ -549,6 +549,17 @@ func TestWebPage(t *testing.T) {
 		"/api/export/full", "/api/export/redacted", "/api/import/preview", "/api/backups",
 		// channel cards and their actions, the add flow, the guide
 		"添加渠道", "编辑", "复制", "停用", "接入指南", "上一步", "测试",
+		// runtime mode: one probe tells the modes apart; the sender-only
+		// entries hide and the mode badge names itself
+		"/api/runtime/status", "/api/runtime/test", "运行模式", "独立配置模式",
+		// the health popup and the trace flow with its real-notification
+		// warning, stage names and cancel
+		"运行状态", "发送测试告警", "可能产生真实通知", "取消跟踪",
+		"读取", "聚合", "规则", "渠道", "队列",
+		// the confirmed clean is reported from queue_cleared
+		"queue_cleared",
+		// the five guide languages
+		"Shell", "Python", "Java", "Go", "Node.js",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page has no %q", want)
