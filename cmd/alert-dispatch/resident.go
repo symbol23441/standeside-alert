@@ -35,13 +35,15 @@ package main
 // caller's confirmation. A disabled channel keeps its queue untouched and
 // stops sending; re-enabling it resumes.
 //
-// The unified entry (下一步整合) wires this up as:
+// The unified entry wires this up as:
 //
 //	res, err := NewResident(store, alertsFile) // single-instance lock, state load
 //	err = res.Run(ctx)                         // returns on ctx
 //	res.Status()                               // serializable health state
 //	res.Track(marker)                          // 发送测试告警 tracking
-//	res.DropOrphans()                          // after the operator confirms
+//	NewRuntimeHandler(store, res)              // web: status, test alerts, and
+//	                                           // the import/restore queue seam
+//	                                           // (CountBacklog, ClearChangedBacklog)
 
 import (
 	"context"
@@ -319,7 +321,10 @@ func (r *Resident) round(ctx context.Context) {
 	r.lastScan = r.nowFn()
 
 	// 1. The configuration: reload when the directory changed. A set that does
-	// not validate is an error and the previous set keeps working.
+	// not validate is an error and the previous set keeps working. Reload only
+	// reports disk changes; the store also moves when the web in this process
+	// saves (the page's own writes), which the digest the set in use was
+	// loaded at notices.
 	changed, err := r.store.Reload()
 	switch {
 	case err != nil:
@@ -327,7 +332,7 @@ func (r *Resident) round(ctx context.Context) {
 			logf("config: %v; still running the set loaded at %s", err, r.configLoadedAt.Format(time.RFC3339))
 		}
 		r.configErr = err.Error()
-	case changed || r.snap == nil:
+	case changed || r.snap == nil || r.digest != r.store.Digest():
 		if err := r.applySnapshotLocked(); err != nil {
 			r.configErr = err.Error()
 			logf("config: %v; still running the set loaded at %s", err, r.configLoadedAt.Format(time.RFC3339))
@@ -391,16 +396,7 @@ func (r *Resident) round(ctx context.Context) {
 	}
 
 	// 6. Persist what changed.
-	if r.dirty {
-		if err := r.saveLocked(); err != nil {
-			r.lastPersistErr = err.Error()
-			logf("cannot save state %s: %v (will retry next round)", r.stateFile, err)
-		} else {
-			r.lastPersistErr = ""
-			r.lastPersist = r.nowFn()
-			r.dirty = false
-		}
-	}
+	r.persistLocked()
 
 	// 7. Hand out work: the workers only ever see what the save above kept.
 	for fp, w := range r.workers {
@@ -928,6 +924,24 @@ func (r *Resident) saveLocked() error {
 	return saveResidentState(r.stateFile, st)
 }
 
+// persistLocked saves the state when something changed, recording the
+// outcome the status shows. It runs under mu, and it is what both the round
+// and the web-triggered queue cleanup go through, so a save either lands
+// whole or is retried by the next round.
+func (r *Resident) persistLocked() {
+	if !r.dirty {
+		return
+	}
+	if err := r.saveLocked(); err != nil {
+		r.lastPersistErr = err.Error()
+		logf("cannot save state %s: %v (will retry next round)", r.stateFile, err)
+		return
+	}
+	r.lastPersistErr = ""
+	r.lastPersist = r.nowFn()
+	r.dirty = false
+}
+
 // DropOrphans deletes every queue whose fingerprint no longer matches a
 // configured channel — the backlog an import, a restore or an edit left
 // behind. The caller shows the operator the counts first and confirms (spec:
@@ -950,7 +964,71 @@ func (r *Resident) DropOrphans() int {
 	if n > 0 {
 		r.dirty = true
 	}
+	r.persistLocked()
 	return n
+}
+
+// CountBacklog reports how many queued items the named channel instances
+// hold — every queue keyed by one of their numeric ids, orphans included.
+// This is the number an import or restore preview shows: none of these
+// queues survives the change, so every item in them is affected. It runs
+// under mu and is safe next to a running sender.
+func (r *Resident) CountBacklog(ids []int) (int, error) {
+	want := map[int]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, q := range r.queues {
+		if want[q.idNum] {
+			n += len(q.items)
+		}
+	}
+	return n, nil
+}
+
+// ClearChangedBacklog drops the backlog an applied import or restore confirmed
+// away: for the named instance ids only, every queue whose fingerprint is no
+// longer the one the current configuration builds — the old targets the
+// preview counted. The queue that does match the confirmed configuration (the
+// same numeric id already delivering to its new target) keeps its items, and
+// no other channel's queue is touched, so a confirm never clears more than
+// what was shown. It works whatever the reload timing is: before the sender's
+// next round the old queue is still a configured one, after the round it is an
+// orphan — in both cases its fingerprint differs from the current set's, and
+// in neither can it deliver anywhere.
+//
+// The clear persists before it returns, so a crash cannot resurrect what the
+// operator confirmed away. The return is how many items went away.
+func (r *Resident) ClearChangedBacklog(ids []int) (int, error) {
+	want := map[int]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	kept := map[int]string{}
+	for _, c := range r.store.Current().Channels {
+		kept[c.ID] = channelFingerprint(c)
+	}
+	n := 0
+	for fp, q := range r.queues {
+		if !want[q.idNum] || kept[q.idNum] == fp {
+			continue
+		}
+		for i := range q.items {
+			traceOutcome(q.items[i].Traces, "queue", "dropped: the confirmed import or restore replaced this target")
+		}
+		n += len(q.items)
+		delete(r.queues, fp)
+	}
+	if n > 0 {
+		r.dirty = true
+	}
+	r.persistLocked()
+	return n, nil
 }
 
 // loadLocation resolves a timezone name; empty is none (times as written).

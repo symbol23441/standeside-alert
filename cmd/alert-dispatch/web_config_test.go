@@ -37,6 +37,8 @@ type hookRecord struct {
 	clearCalls  [][]int
 	countResult int
 	countErr    error
+	clearResult int
+	clearErr    error
 }
 
 func (h *hookRecord) Count(ids []int) (int, error) {
@@ -49,11 +51,14 @@ func (h *hookRecord) Count(ids []int) (int, error) {
 	return h.countResult, nil
 }
 
-func (h *hookRecord) Clear(ids []int) error {
+func (h *hookRecord) Clear(ids []int) (int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.clearCalls = append(h.clearCalls, ids)
-	return nil
+	if h.clearErr != nil {
+		return 0, h.clearErr
+	}
+	return h.clearResult, nil
 }
 
 func (h *hookRecord) counted() [][]int {
@@ -84,7 +89,7 @@ func newAPI(t *testing.T) apiEnv {
 	if err != nil {
 		t.Fatalf("open config: %v", err)
 	}
-	hooks := &hookRecord{countResult: 7}
+	hooks := &hookRecord{countResult: 7, clearResult: 1}
 	h := NewConfigHandler(store, WithQueueHooks(QueueHooks{Count: hooks.Count, Clear: hooks.Clear}))
 	return apiEnv{t: t, dir: store.Dir(), store: store, hooks: hooks, h: h}
 }
@@ -854,10 +859,10 @@ func TestConfigAPIImport(t *testing.T) {
 		Affected []struct {
 			ID int `json:"id"`
 		} `json:"affected"`
-		QueueCount *int `json:"queue_count"`
+		QueueCleared *int `json:"queue_cleared"`
 	}
 	dst.decode(rec, &applied)
-	if applied.Digest == "" || len(applied.Affected) != 1 || applied.QueueCount == nil || *applied.QueueCount != 1 {
+	if applied.Digest == "" || len(applied.Affected) != 1 || applied.QueueCleared == nil || *applied.QueueCleared != 1 {
 		t.Fatalf("apply reply = %s", rec.Body)
 	}
 	if got := dst.hooks.cleared(); len(got) != 1 || len(got[0]) != 1 || got[0][0] != 1 {
@@ -980,11 +985,11 @@ func TestConfigAPIBackups(t *testing.T) {
 		t.Fatalf("restore: %d %s", rec.Code, rec.Body)
 	}
 	var restored struct {
-		Digest     string `json:"digest"`
-		QueueCount *int   `json:"queue_count"`
+		Digest       string `json:"digest"`
+		QueueCleared *int   `json:"queue_cleared"`
 	}
 	e.decode(rec, &restored)
-	if restored.Digest == "" || restored.QueueCount == nil || *restored.QueueCount != 1 {
+	if restored.Digest == "" || restored.QueueCleared == nil || *restored.QueueCleared != 1 {
 		t.Fatalf("restore reply = %s", rec.Body)
 	}
 	if got := e.hooks.cleared(); len(got) == 0 || len(got[len(got)-1]) != 1 || got[len(got)-1][0] != 1 {

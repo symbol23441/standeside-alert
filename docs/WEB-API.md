@@ -1,8 +1,8 @@
 # Web 配置 API 契约（v0.3.0 后端）
 
-状态：已实现（`cmd/alert-dispatch/web_config.go` 的 `NewConfigHandler(store *config.Store)`），前端按本文档对接。
+状态：已实现（`cmd/alert-dispatch/web_config.go` 的 `NewConfigHandler(store *config.Store, ...)`，及 `web_runtime.go` 的 `NewRuntimeHandler(store *config.Store, r *Resident)`）。前端按本文档对接。
 
-所有配置读写都走 `config.Store`：保存前后端各带一份摘要（digest），整体校验后才落盘，最多保留五份备份。本文所有示例均已脱敏（地址用 `example.invalid`，令牌用占位符）。
+所有配置读写都走 `config.Store`：保存前后端各带一份摘要（digest），整体校验后才落盘，最多保留五份备份。运行模式（发送方与 Web 同进程）用 `NewRuntimeHandler`：除本文的配置 API 外增加 [运行时 API](#运行时-api发送方进程内newruntimehandler)；独立配置模式（`res` 为 nil）只有配置 API，运行时端点一律 409。本文所有示例均已脱敏（地址用 `example.invalid`，令牌用占位符）。
 
 ## 访问规则
 
@@ -110,7 +110,7 @@
   - `missing_credentials.disable: true` = 该渠道缺必填凭据，导入时会**自动停用**（仅脱敏包），前端提示补充凭据。
   - `affected` = 目标会变的渠道实例（改了参数或被移除），它们的重试队列不会被继承；`kind` 为 `changed` 或 `removed`。
   - `aggregates_reset` = 定义变化或被移除的聚合规则名，恢复后重新计数。
-  - `queue_count` = 受影响渠道当前积压条数（仅发送方进程接了队列回调时才有，独立 Web 模式为 null）。
+  - `queue_count` = 受影响实例名下当前的积压条数（按数字 ID 统计，含此前遗留的孤儿队列；仅发送方进程接了队列回调时才有，独立 Web 模式为 null）。
   - 校验失败（不是 ZIP、目录穿越、损坏包、未知格式、引用错误）→ 400，错误指明位置。
 - `POST /api/import/apply`：同样 `multipart/form-data`，字段 `archive` + `base`（当前配置 digest）+ `confirm`。
   - `affected` 非空且 `confirm` 不为 `1`/`true` → 409，响应带 `affected` 和 `queue_count`，前端必须把影响和数量展示给用户确认。
@@ -128,6 +128,62 @@
 - 恢复的确认规则与导入相同：`affected` 非空必须 `confirm: true`（409 提示），恢复前自动把当前配置备份一份，所以恢复本身可撤销。
 - 响应 `{digest, affected, aggregates_reset, queue_cleared, queue_error}`。
 
+## 运行时 API（发送方进程内，`NewRuntimeHandler`）
+
+运行模式（统一入口的 `alert`，发送方与 Web 同进程）用 `NewRuntimeHandler(store, res)` 代替 `NewConfigHandler`：除上述完整配置 API 外增加 `/api/runtime/*`。独立配置模式（`alert web`，`res` 为 nil）配置 API 不变，运行时端点一律返回 409 JSON 错误：`{"error": "no sender runs in this web (standalone configuration mode)"}`——独立模式不运行发送方，**禁止写**。访问规则与配置 API 相同：回环 Host 校验、写请求 Origin 校验，同一道闸门两处共用。
+
+### GET /api/runtime/status
+
+发送方健康状态（`Resident.Status()`），即运行模式的轻量状态入口：
+
+```json
+{
+  "version": "dev", "started_at": "…", "now": "…", "scan_interval_ms": 3000,
+  "config_dir": "…", "config_digest": "0c95b3…", "config_loaded_at": "…", "config_error": "",
+  "alerts_file": "/var/log/alerts/alerts.ndjson", "state_file": "/var/log/alerts/.alert-dispatch.state",
+  "cursor": {"inode": 6410023, "offset": 4097},
+  "consecutive_failures": 0, "pending": 2, "retrying": 1,
+  "last_scan": "…", "last_persist": "…", "last_persist_error": "",
+  "aggregation": "on, 1 rule(s)",
+  "channels": [{"id": 1, "name": "值班群", "type": "feishu", "enabled": true, "error": "",
+                "queued": 2, "retrying": 1, "sending": false, "sent": 42, "failed": 3,
+                "last_send_at": "…", "last_ok_at": "…", "last_error": "…", "last_error_at": "…"}],
+  "orphans": [{"fingerprint": "9f2c…", "id": 2, "name": "中转", "lines": 1, "reason": "channel target changed"}]
+}
+```
+
+- 展示运行时间、最近检查、待处理与重试数量、配置加载结果和各渠道实际投递状态（spec 运行和管理）。`config_error` 非空 = 磁盘配置校验失败，仍在使用 `config_loaded_at` 时的上一份有效配置。
+- 渠道没有投递记录时 `sent/failed` 为 0（页面显示"未知"），后端不主动发探测消息。
+- `error` 是渠道实例自身的构建失败（如 webhook 地址非法），修复前不参与投递。
+- `orphans` 是指纹已不匹配任何配置渠道的积压（导入、恢复或手改目标后遗留）：只会停留，永不投递，等待确认后清理。
+
+### 发送测试告警 POST /api/runtime/test
+
+仅发送方运行时可用（独立模式 409）。请求体可选：`{"message": "自定义文案"}`（未知字段 400，空体用默认文案）。响应：
+
+```json
+{"id": "webtest-7b3b1e14e319e3b8", "alerts_file": "/var/log/alerts/alerts.ndjson"}
+```
+
+行为：生成唯一标识 → 先 `Track` 注册跟踪 → 再向**实际告警文件**追加一行 JSON 测试告警（`{"ts":…, "src":"alert-web", "kind":"test", "test_id":"webtest-…", "host":…, "msg":…}`）。它和业务告警走完全相同的真实通路。前端必须在触发前明示：**可能产生真实通知**（spec：发送测试告警）。
+
+### 跟踪查询 GET /api/runtime/test/{id}
+
+- `id` 即发起时返回的唯一标识。响应 `{"id", "done": bool, "events": [{"at", "stage", "detail"}]}`，`events` 按时间追加。
+- `stage` 与含义：`read`（从告警文件读入）→ `aggregate`（聚合：`kept` / `absorbed by <规则名>` / `derived alert`）→ `rule`（命中的分发规则与去向，或过滤原因）→ `channel`（每个渠道的 `queued` / `sent` / `attempt N failed, will retry: …` / `given up after N attempt(s)`）→ `queue`（队列处置，如积压被确认清理时丢弃）。被拦截、过滤或等待聚合时都给出原因。
+- `done=true` 表示每个接收方都有了结果。等待聚合的测试告警可能长时间 `done=false`（例如停在聚合窗口内且无后续触发）：`events` 的最后一条说明它在等什么，页面应在合理期限后停止轮询并展示原因。
+- 可选 `?wait=<秒>`（0–30，超出 400）长轮询：等到 done、超时或客户端断开即返回；继续观察就再次发起。
+- 404 = 标识不存在、已过期（完成后一分钟清理）、发送方已重启（跟踪只在内存），或调用方已取消。
+
+### DELETE /api/runtime/test/{id}
+
+停止跟踪该测试告警（204）。之后的查询返回 404。同时最多跟踪 64 个测试告警，超出时先淘汰已完成的。
+
 ## 队列确认回调接缝（给集成方）
 
-导入/恢复影响重试队列时，Web 后端通过 `WithQueueHooks(QueueHooks{Count, Clear})` 与发送方的队列对接：`Count(ids)` 报告受影响渠道的积压条数（预览展示用），`Clear(ids)` 在用户确认后清掉这些渠道的积压。独立 `alert web` 模式不接 hooks：预览仍列出受影响实例但 `queue_count` 为 null，应用照常进行，由运行中的发送方在下一轮按"配置未变才继承队列"的规则自行对账。发送方侧规则：游标始终保留；配置与目标均未变的渠道才继承重试队列；变更的聚合规则重新计数。
+导入/恢复影响重试队列时，Web 后端通过 `WithQueueHooks(QueueHooks{Count, Clear})` 与发送方的队列对接；`NewRuntimeHandler` 自动接上发送方实现（`Resident.CountBacklog` / `Resident.ClearChangedBacklog`），独立 Web 不接 hooks：预览仍列出受影响实例但 `queue_count` 为 null，应用照常进行，由运行中的发送方在下一轮按"配置未变才继承队列"的规则自行对账。
+
+- `Count(ids)`（预览与 409 确认提示时调用，此时变更尚未落盘）：受影响实例名下当前的积压条数——按数字 ID 统计这些实例的全部队列（含此前遗留的孤儿队列）。变更之后这些队列没有一个能存活，所以每一条都算受影响。响应字段 `queue_count`。
+- `Clear(ids)`（用户确认后的 apply/restore 调用，此时新配置已落盘）：**只清理指纹已不匹配当前配置的旧目标队列**。同号新目标已建立并正在投递的队列、其他渠道的队列都不会被动——确认清多少，就只清多少。返回实际清除的条数，响应字段 `queue_cleared`（apply/restore 响应不再带 `queue_count`）。清除在回复前立即持久化，崩溃不会让已确认清理的积压复活。
+- 热加载时序：Count 在变更前调用（磁盘还是旧配置，实例名下所有队列都是将被替换的旧目标）；Clear 在变更落盘后调用，新指纹从 Store 当前集计算，与发送方是否已重载无关——未重载时旧队列仍是"配置中"队列，已重载时是孤儿，两种时序下旧指纹都不等于新指纹，清理结果一致。发送方下一轮的重载由"使用中配置的 digest 与 Store 当前 digest 比对"触发，同进程 Web 保存（Reload 不报磁盘变化）也能被接住。
+- 发送方侧规则不变：游标始终保留；配置与目标均未变的渠道才继承重试队列；变更的聚合规则重新计数。孤儿队列（指纹不匹配任何配置渠道）永不投递，防同号误投；清理只针对确认的旧目标指纹，从不整批清空全部孤儿。

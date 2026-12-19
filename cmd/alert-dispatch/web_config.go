@@ -29,10 +29,13 @@ package main
 // drops it, would send its queued messages somewhere new. The preview names
 // those instances and, when the caller wired QueueHooks, how many queued
 // items they hold; applying without confirm=true is a 409. The hooks are the
-// seam the dispatcher side of the unified entry fills in (count and clear the
-// affected queues); with no hooks — the standalone alert web — the preview
-// still names the instances and the apply proceeds, and the running sender
-// reconciles its queues from the configuration change on its next reload.
+// seam the dispatcher side of the unified entry fills in (count the affected
+// queues; clear exactly the old-target fingerprints the operator confirmed,
+// keeping whatever now matches the configuration); with no hooks — the
+// standalone alert web — the preview still names the instances and the apply
+// proceeds, and the running sender reconciles its queues from the
+// configuration change on its next reload. NewRuntimeHandler wires the
+// resident's own implementations in.
 
 import (
 	"bytes"
@@ -72,8 +75,9 @@ type QueueHooks struct {
 	// changed, or they are gone).
 	Count func(ids []int) (int, error)
 	// Clear drops the queued items of those instances, after the operator
-	// confirmed the count the preview showed.
-	Clear func(ids []int) error
+	// confirmed the count the preview showed. It returns how many items went
+	// away, for the reply to report.
+	Clear func(ids []int) (int, error)
 }
 
 // ConfigOption customises NewConfigHandler.
@@ -141,22 +145,35 @@ type configAPI struct {
 }
 
 // ServeHTTP is the access gate every request passes before the routes.
-//
-// Mutating requests additionally check Origin when the browser sent one: its
-// host and port must be this server's. A page on another site can make this
-// browser POST to the loopback API; it cannot make the Origin lie.
 func (a *configAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !gateRequest(w, r) {
+		return
+	}
+	a.mux.ServeHTTP(w, r)
+}
+
+// gateRequest is the access rule every request passes before any route, the
+// one the configuration API and the runtime API share:
+//
+//   - the Host header must be this machine's loopback; the page is served to
+//     localhost only, by whatever name it resolves;
+//   - a mutating request that carries an Origin header must name this
+//     server's host and port. A page on another site can make this browser
+//     POST to the loopback API; it cannot make the Origin lie.
+//
+// It writes the refusal itself and reports whether the request may continue.
+func gateRequest(w http.ResponseWriter, r *http.Request) bool {
 	if !loopbackHost(r.Host) {
 		http.Error(w, "this page is only served to localhost\n", http.StatusForbidden)
-		return
+		return false
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
 		if origin := r.Header.Get("Origin"); origin != "" && !originMatches(origin, r.Host) {
 			http.Error(w, "cross-origin request refused\n", http.StatusForbidden)
-			return
+			return false
 		}
 	}
-	a.mux.ServeHTTP(w, r)
+	return true
 }
 
 // originMatches reports whether origin names this server: the same host and
@@ -179,14 +196,21 @@ type errorBody struct {
 	Digest string `json:"digest,omitempty"`
 }
 
-// fail writes a JSON error. Every answer a client branches on is JSON; the
-// human-readable message is in the body, not a plain-text status line.
-func (a *configAPI) fail(w http.ResponseWriter, status int, msg string) {
+// failJSON writes a JSON error. Every answer a client branches on is JSON;
+// the human-readable message is in the body, not a plain-text status line.
+// It is shared by the configuration API and the runtime API, which answer
+// with the same body shape.
+func failJSON(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	enc.Encode(errorBody{Error: msg})
+}
+
+// fail writes a JSON error.
+func (a *configAPI) fail(w http.ResponseWriter, status int, msg string) {
+	failJSON(w, status, msg)
 }
 
 // failConflict writes a 409 whose body carries the server's current digest.
@@ -1252,6 +1276,16 @@ type importPreviewReply struct {
 	queueImpact
 }
 
+// queueCleared is the part of an apply or restore answer that reports what
+// the confirmed change cleaned: how many queued items went away (nil when
+// there was nothing to clean, or nothing to count them with), and the error
+// when the cleaning itself failed — the apply stands either way, and the
+// sender reconciles what is left on its next round.
+type queueCleared struct {
+	QueueCleared *int   `json:"queue_cleared,omitempty"`
+	QueueError   string `json:"queue_error,omitempty"`
+}
+
 // importApplyReply is POST /api/import/apply's answer: the set that now
 // runs, what was disabled for missing credentials, and whether the affected
 // queues were cleaned.
@@ -1261,7 +1295,7 @@ type importApplyReply struct {
 	Disabled        []conf.TransferChannel `json:"disabled"`
 	Affected        []conf.ChannelChange   `json:"affected"`
 	AggregatesReset []string               `json:"aggregates_reset"`
-	queueImpact
+	queueCleared
 }
 
 // readArchiveForm reads the multipart upload both import endpoints take:
@@ -1354,23 +1388,23 @@ func (a *configAPI) importApply(w http.ResponseWriter, r *http.Request) {
 		Affected:        report.Affected,
 		AggregatesReset: report.AggregatesReset,
 	}
-	a.clearQueues(&reply.queueImpact, report.Affected)
+	a.clearQueues(&reply.queueCleared, report.Affected)
 	writeJSON(w, reply)
 }
 
 // clearQueues runs the Clear hook for the affected instances, after the
 // confirmed apply. A failure is reported but does not undo the apply: the
 // configuration is committed, and the queues are the sender's to reconcile.
-func (a *configAPI) clearQueues(q *queueImpact, changed []conf.ChannelChange) {
+func (a *configAPI) clearQueues(q *queueCleared, changed []conf.ChannelChange) {
 	if len(changed) == 0 || a.hooks.Clear == nil {
 		return
 	}
-	if err := a.hooks.Clear(affectedIDs(changed)); err != nil {
+	n, err := a.hooks.Clear(affectedIDs(changed))
+	if err != nil {
 		q.QueueError = err.Error()
 		return
 	}
-	cleared := len(changed)
-	q.QueueCount = &cleared
+	q.QueueCleared = &n
 }
 
 // ---------------------------------------------------------------- backups
@@ -1445,7 +1479,7 @@ type restoreReply struct {
 	Digest          string               `json:"digest"`
 	Affected        []conf.ChannelChange `json:"affected"`
 	AggregatesReset []string             `json:"aggregates_reset"`
-	queueImpact
+	queueCleared
 }
 
 // backupRestore puts a kept version back. Restoring backs the current set up
@@ -1497,6 +1531,6 @@ func (a *configAPI) backupRestore(w http.ResponseWriter, r *http.Request) {
 		Affected:        affected,
 		AggregatesReset: reset,
 	}
-	a.clearQueues(&reply.queueImpact, affected)
+	a.clearQueues(&reply.queueCleared, affected)
 	writeJSON(w, reply)
 }

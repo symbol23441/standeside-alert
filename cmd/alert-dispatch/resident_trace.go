@@ -91,6 +91,16 @@ func (t *Trace) Done() <-chan struct{} { return t.done }
 // Marker is the substring the trace follows.
 func (t *Trace) Marker() string { return t.marker }
 
+// Lookup returns the live trace following marker, or nil when none is: not
+// started, already closed, swept a minute after finishing, or the sender has
+// restarted (traces are in-memory only). The web trace endpoint answers 404
+// on it.
+func (r *Resident) Lookup(marker string) *Trace {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.traces[marker]
+}
+
 // Close removes the trace. Events stays readable afterwards.
 func (t *Trace) Close() {
 	t.res.mu.Lock()
