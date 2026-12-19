@@ -43,41 +43,20 @@ have=$("$ALERT" --version)
 # version, not a prefix.
 case $have in "alert ${EXPECT:+$EXPECT }"*) ok "$have" ;; *) die "program is '$have', expected alert $EXPECT" ;; esac
 
-step "retire the pre-0.3.0 timer deployment"
-# The old flow ran bin/alert-dispatch once a minute from alert-dispatch.timer,
-# next to an alert-dispatch.service oneshot. Both are gone from the package;
-# their unit links must go too, or the old timer keeps dispatching behind the
-# new service's back. exit-alert@.service is a writer helper and stays.
-: "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"; export XDG_RUNTIME_DIR
-if systemctl --user show-environment >/dev/null 2>&1; then
-  for name in alert-dispatch.timer alert-dispatch.service; do
-    if [ -e "$UNITS/$name" ] || [ -L "$UNITS/$name" ] || systemctl --user cat "$name" >/dev/null 2>&1; then
-      systemctl --user stop "$name" >/dev/null 2>&1 || true
-      systemctl --user disable "$name" >/dev/null 2>&1 || true
-      rm -f "$UNITS/$name"
-      did "$name stopped and removed"
-    fi
-  done
-  systemctl --user daemon-reload
-  ok "unit directory cleaned, systemd reloaded"
-else
-  warn "user systemd not reachable (log in over SSH directly as $ME, not via su/sudo); cannot retire the old timer units, continuing"
-fi
-
-step "old dispatcher cursor"
-# The old oneshot dispatcher wrote a cursor file without a version field. The
-# resident sender refuses to read an unversioned state file, and it must not
-# guess, so move it aside once instead of letting the service fail on it. The
-# content is kept; lines the old flow had already sent may be sent once more.
+step "check for existing deployments"
+# Refuse to replace an older deployment or reset its delivery progress.
+: "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
+for name in alert-dispatch.timer alert-dispatch.service; do
+  if [ -e "$UNITS/$name" ] || [ -L "$UNITS/$name" ] || systemctl --user cat "$name" >/dev/null 2>&1; then
+    die "legacy $name found. Use a clean deployment environment for v0.3.0"
+  fi
+done
 if [ -e "$STATE" ] && ! grep -q '"version"' "$STATE"; then
-  mv "$STATE" "$STATE.pre-v03"
-  did "old cursor moved to $STATE.pre-v03"
-else ok "no unversioned cursor in the way"
+  die "unversioned state at $STATE. Back up the existing deployment and use a clean environment"
 fi
-
-step "configuration directory"
 if [ -e "$P/deploy/config" ] && [ ! -e "$CONF/channels.json" ]; then
-  warn "a pre-0.3.0 configuration sits in $P/deploy/config; it is not carried over automatically - import it on the web page (基础配置 -> 导入) or copy rules.json, aggregates.json and templates/ into $CONF"
+  die "legacy configuration found at $P/deploy/config. Automatic migration is unsupported"
 fi
 ok "$CONF (created by alert install if missing)"
 
