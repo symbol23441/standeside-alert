@@ -149,3 +149,18 @@ var declarations = map[string][]Var{
 func Declarations(name string) []Var {
 	return declarations[name]
 }
+
+// Vars is Declarations for callers that hold on to the list: it reports
+// whether name is a channel type and returns a copy of its variables, which
+// the caller may keep, sort or change. The config package validates saved
+// channel parameters against it, so a parameter channels.json names and a
+// declaration omits cannot be saved.
+func Vars(name string) ([]Var, bool) {
+	decl, ok := declarations[name]
+	if !ok {
+		return nil, false
+	}
+	out := make([]Var, len(decl))
+	copy(out, decl)
+	return out, true
+}

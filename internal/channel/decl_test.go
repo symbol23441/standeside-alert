@@ -50,6 +50,32 @@ func TestDeclarationsComplete(t *testing.T) {
 	}
 }
 
+// TestVarsIsACopyOfTheDeclarations is the accessor the config package
+// validates saved channel parameters against: it tells a channel type from
+// a name that is not one, and hands out a copy, so holding or sorting it
+// cannot touch what the page shows.
+func TestVarsIsACopyOfTheDeclarations(t *testing.T) {
+	vars, ok := Vars("feishu")
+	if !ok || len(vars) == 0 {
+		t.Fatalf("Vars(feishu) = %v %v", vars, ok)
+	}
+	for _, v := range vars {
+		if v.Name == "ALERT_TEST_SEND" && !v.Internal {
+			t.Error("ALERT_TEST_SEND is not marked internal")
+		}
+	}
+	vars[0].Name = "CHANGED"
+	if Declarations("feishu")[0].Name == "CHANGED" {
+		t.Fatal("Vars returned the page's own slice")
+	}
+	if _, ok := Vars("feishu"); !ok {
+		t.Fatal("second Vars failed")
+	}
+	if _, ok := Vars("smoke_signals"); ok {
+		t.Fatal("a channel that does not exist exists")
+	}
+}
+
 // packageDir is the directory holding this package's source.
 func packageDir(t *testing.T) string {
 	t.Helper()
