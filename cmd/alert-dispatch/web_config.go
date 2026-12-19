@@ -142,22 +142,11 @@ type configAPI struct {
 
 // ServeHTTP is the access gate every request passes before the routes.
 //
-// A listen with a token (not a loopback address, ALERT_WEB_TOKEN set) checks
-// the token on everything but GET /, which is served so the page can ask for
-// the token — the same rule the previous handler had. A loopback listen
-// instead checks the Host header: only localhost and loopback IPs, so a page
-// on any other name is turned away even when it resolves to this machine.
-//
 // Mutating requests additionally check Origin when the browser sent one: its
 // host and port must be this server's. A page on another site can make this
 // browser POST to the loopback API; it cannot make the Origin lie.
 func (a *configAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if token := a.token(); token != "" {
-		if !(r.Method == http.MethodGet && r.URL.Path == "/") && !tokenMatches(r.Header.Get(tokenHeader), token) {
-			http.Error(w, "unauthorized\n", http.StatusUnauthorized)
-			return
-		}
-	} else if !loopbackHost(r.Host) {
+	if !loopbackHost(r.Host) {
 		http.Error(w, "this page is only served to localhost\n", http.StatusForbidden)
 		return
 	}
@@ -168,13 +157,6 @@ func (a *configAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.mux.ServeHTTP(w, r)
-}
-
-// token is the shared secret a non-loopback listen requires: the resolved
-// web_token, settings.json first and ALERT_WEB_TOKEN over it. Read per
-// request, so a settings save takes effect without a restart.
-func (a *configAPI) token() string {
-	return a.store.Current().Settings.Resolved(os.Getenv).WebToken
 }
 
 // originMatches reports whether origin names this server: the same host and
@@ -417,7 +399,7 @@ func (a *configAPI) info(w http.ResponseWriter, r *http.Request) {
 		ConfigDir:     a.store.Dir(),
 		Digest:        a.store.Digest(),
 		Version:       version,
-		TokenRequired: a.token() != "",
+		TokenRequired: false,
 		Now:           time.Now(),
 	})
 }
@@ -585,8 +567,7 @@ func (a *configAPI) settingsGet(w http.ResponseWriter, r *http.Request) {
 		{Key: "alerts_file", Label: "告警文件", Value: resolved.AlertsFile, Hint: "写入方也往这里写。要换位置，需同时改写入方的 ALERTS_FILE", EnvOverridden: os.Getenv("ALERTS_FILE") != ""},
 		{Key: "state_file", Label: "游标与队列状态文件", Value: resolved.StateFile, Hint: "发送方断点续传靠它，跟着告警文件所在目录"},
 		{Key: "sent_log", Label: "已发送记录", Value: resolved.SentLog, Hint: "file 渠道的默认输出"},
-		{Key: "web_listen", Label: "网页监听地址", Value: resolved.WebListen, Hint: "只允许回环地址；其他地址需要 web_token"},
-		{Key: "web_token", Label: "网页访问令牌", Value: resolved.WebToken, Hint: "非回环监听时必填，请求带上 X-Alert-Token"},
+		{Key: "web_listen", Label: "网页监听地址", Value: resolved.WebListen, Hint: "只允许回环地址"},
 	}
 	writeJSON(w, doc)
 }

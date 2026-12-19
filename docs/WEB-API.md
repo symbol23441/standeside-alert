@@ -6,7 +6,7 @@
 
 ## 访问规则
 
-- 服务只面向回环地址。监听非回环地址时必须设置 `web_token`（或环境变量 `ALERT_WEB_TOKEN`），除 `GET /` 外的所有请求都要带请求头 `X-Alert-Token: <web_token>`。
+- 服务仅监听本机回环地址，免登录。远程配置通过 SSH 转发访问。
 - 回环监听校验 `Host` 请求头：只接受 `localhost` 和回环 IP，其他名字一律 403。
 - 所有会改状态的请求（POST/PUT/DELETE）额外校验 `Origin` 请求头：浏览器带上 Origin 时，其 host:port 必须等于本服务，否则 403。这是防跨站请求的闸门。
 - 错误一律为 JSON：`{"error": "原因"}`；409 冲突额外带 `"digest"` 字段。

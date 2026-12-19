@@ -725,7 +725,7 @@ func TestConfigAPIAggregates(t *testing.T) {
 }
 
 // The access gate: loopback Host required without a token, Origin checked on
-// mutating requests, token required when one is set.
+// mutating requests, legacy tokens cannot bypass the Host check.
 func TestConfigAPIGuards(t *testing.T) {
 	e := newAPI(t)
 
@@ -765,32 +765,15 @@ func TestConfigAPIGuards(t *testing.T) {
 		t.Errorf("origin null: %d", rec.Code)
 	}
 
-	// With a token, everything but GET / needs it in X-Alert-Token.
+	// A leftover token must never switch off the loopback gate.
 	t.Setenv("ALERT_WEB_TOKEN", "sekrit")
-	if rec := e.doHost(http.MethodGet, "/", "", "127.0.0.1", nil); rec.Code != 200 {
-		t.Errorf("GET / with token set: %d", rec.Code)
+	if rec := e.doHost(http.MethodGet, "/api/info", "", "127.0.0.1", nil); rec.Code != 200 {
+		t.Errorf("local access: %d", rec.Code)
 	}
-	if rec := e.doHost(http.MethodGet, "/api/info", "", "127.0.0.1", nil); rec.Code != http.StatusUnauthorized {
-		t.Errorf("no token: %d", rec.Code)
+	if rec := e.doHost(http.MethodGet, "/api/info", "", "evil.example", map[string]string{"X-Alert-Token": "sekrit"}); rec.Code != http.StatusForbidden {
+		t.Errorf("foreign host: %d", rec.Code)
 	}
-	if rec := e.doHost(http.MethodGet, "/api/info", "", "evil.example", map[string]string{"X-Alert-Token": "sekrit"}); rec.Code != 200 {
-		t.Errorf("token but foreign host: %d", rec.Code)
-	}
-	rec := e.doHost(http.MethodGet, "/api/info", "", "127.0.0.1", map[string]string{"X-Alert-Token": "wrong"})
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("wrong token: %d", rec.Code)
-	}
-	rec = e.doHost(http.MethodGet, "/api/info", "", "127.0.0.1", map[string]string{"X-Alert-Token": "sekrit"})
-	if rec.Code != 200 {
-		t.Errorf("right token: %d", rec.Code)
-	}
-	var doc struct {
-		TokenRequired bool `json:"token_required"`
-	}
-	e.decode(rec, &doc)
-	if !doc.TokenRequired {
-		t.Error("info does not say a token is required")
-	}
+
 }
 
 // Exports through the API: the full one carries the credentials, the
