@@ -1,13 +1,16 @@
 #!/bin/sh
-# Install an unpacked release package into ~/standeside-alert, then run setup.sh.
-# Run as the deploy user from the unpacked package:
+# Install an unpacked release package into ~/standeside-alert, then run
+# setup.sh, which brings the alert.service user service to the deployed state
+# (via the program's own `alert install`). Run as the deploy user from the
+# unpacked package:
 #
 #   sh standeside-alert/deploy/install.sh
 #
-# Every file of the package replaces its counterpart by rename, so a timer run that
-# starts meanwhile sees the old file or the new one, never half of one. Files the
-# package does not carry (alert-dispatch.env, rules.json, templates/) are left alone.
-# SELFTEST=1 is passed on to setup.sh.
+# Every file of the package replaces its counterpart by rename, so a run that
+# starts meanwhile sees the old file or the new one, never half of one. Files
+# the package does not carry (the config/ directory, the alerts and cursor
+# files) are left alone: an upgrade replaces the program and keeps the
+# configuration and the run data. SELFTEST=1 is passed on to setup.sh.
 set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 P=$HOME/standeside-alert

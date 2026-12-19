@@ -1,7 +1,7 @@
 #!/bin/sh
 # One-command, idempotent deploy from the dev machine: sh deploy/push.sh <user>@<host>
-# Pushes the source as a git checkout; for servers without source, use the release
-# package instead (deploy/install.md).
+# Pushes the source as a git checkout; for servers without source, use the
+# release package instead (deploy/install.md).
 #
 # Works for a fresh server and for upgrades alike; running it twice leaves the
 # server exactly as running it once.
@@ -9,12 +9,13 @@
 #   1. refuse if the working tree is dirty (the binary version must match a commit)
 #   2. make sure ~/standeside-alert on the server accepts pushes, then git push HEAD to its main
 #      (FORCE=1 allows a non-fast-forward, for rollback)
-#   3. cross-compile here, upload each binary (alert-dispatch, alert) for the server's arch
+#   3. cross-compile here, upload the single alert binary for the server's arch
 #      unless it is already identical, verify sha256, swap atomically
-#   4. run deploy/setup.sh on the server: alert dir + linger (sudo only if missing), env file
-#      (created once, never overwritten), unit links, daemon-reload, one dispatcher run, timer
+#   4. run deploy/setup.sh on the server: it retires the pre-0.3.0 timer flow,
+#      and `alert install` + `alert restart` bring alert.service up with this
+#      binary (configuration and run data survive the restart)
 #
-# SELFTEST=1 also appends a selftest alert and checks it gets sent.
+# SELFTEST=1 also sends a selftest alert and waits for the sender to deliver it.
 # Rollback: git checkout <old commit> && FORCE=1 sh deploy/push.sh <user>@<host>
 # Host, port and key come from ~/.ssh/config as usual. One SSH connection is reused throughout.
 set -eu
@@ -48,16 +49,15 @@ GIT_SSH_COMMAND="ssh $SSH_OPTS" git push "$TARGET:standeside-alert" "${PLUS}HEAD
 [ "$(rsh 'git -C ~/standeside-alert rev-parse HEAD')" = "$(git rev-parse HEAD)" ] \
   || die "server checkout is not at $(git rev-parse --short HEAD)"
 
-say "binaries"
+say "program"
 sh build.sh >/dev/null
 VERSION=$(git describe --tags --always --dirty)
-for BIN in alert-dispatch alert; do
-  SUM=$(grep " $BIN-linux-$GOARCH\$" dist/SHA256SUMS | cut -d' ' -f1)
-  HAVE=$(rsh "sha256sum ~/standeside-alert/bin/$BIN 2>/dev/null | cut -d' ' -f1")
-  if [ "$HAVE" = "$SUM" ]; then
-    echo "server already has $BIN $VERSION ($GOARCH), not uploading"
-    continue
-  fi
+BIN=alert
+SUM=$(grep " $BIN-linux-$GOARCH\$" dist/SHA256SUMS | cut -d' ' -f1)
+HAVE=$(rsh "sha256sum ~/standeside-alert/bin/$BIN 2>/dev/null | cut -d' ' -f1")
+if [ "$HAVE" = "$SUM" ]; then
+  echo "server already has $BIN $VERSION ($GOARCH), not uploading"
+else
   rsh 'mkdir -p ~/standeside-alert/bin'
   scp -q $SSH_OPTS "dist/$BIN-linux-$GOARCH" "$TARGET:standeside-alert/bin/$BIN.new"
   rsh sh -s -- "$BIN" "$SUM" <<'EOF'
@@ -70,7 +70,7 @@ chmod 0755 "$1.new"
 mv -f "$1.new" "$1"
 EOF
   echo "uploaded $BIN $VERSION ($GOARCH), checksum ok"
-done
+fi
 
 say "server setup"
 # A terminal lets sudo ask for a password the first time; without one, sudo must be passwordless.
