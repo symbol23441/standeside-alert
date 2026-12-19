@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -38,6 +39,10 @@ func Web(args []string, s Streams, x WebExtras) int {
 	fs.IntVar(&port, "port", port, "")
 	fs.IntVar(&remotePort, "remote-port", remotePort, "")
 	fs.IntVar(&sshPort, "ssh-port", sshPort, "")
+	// flag stops at the first positional argument. Also accept web user@host --port N.
+	if len(args) > 1 && !strings.HasPrefix(args[0], "-") {
+		args = append(append([]string{}, args[1:]...), args[0])
+	}
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			fmt.Fprint(s.Stdout, usage)
@@ -55,6 +60,10 @@ func Web(args []string, s Streams, x WebExtras) int {
 		return 2
 	}
 	host := fs.Arg(0)
+	if fs.NArg() == 1 && (host == "" || strings.HasPrefix(host, "-") || remotePort == 0) {
+		warn(s.Stderr, "web: invalid SSH target or remote port")
+		return 2
+	}
 	if host != "" {
 		if port == 0 {
 			warn(s.Stderr, "web: remote forwarding needs a fixed --port (0 only works in local mode)\n\n%s", usage)

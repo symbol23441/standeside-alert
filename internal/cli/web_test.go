@@ -229,7 +229,7 @@ var servingURL = regexp.MustCompile(`http://127\.0\.0\.1:(\d+)`)
 func TestTunnelForwardsOverSSHAndOpensBrowser(t *testing.T) {
 	port := freePort(t)
 	sigC, done, stdout, stderr, browser, state := startWeb(t, "listen",
-		[]string{"--port", strconv.Itoa(port), "--remote-port", "8099", "--ssh-port", "2222", "ubuntu@example.org"}, nil)
+		[]string{"ubuntu@example.org", "--port", strconv.Itoa(port), "--remote-port", "8099", "--ssh-port", "2222"}, nil)
 
 	want := fmt.Sprintf("http://127.0.0.1:%d", port)
 	waitFor(t, "browser", func() bool { return len(browser.all()) > 0 })
@@ -434,6 +434,8 @@ func TestWebBadArgs(t *testing.T) {
 	s := Streams{Stdout: io.Discard, Stderr: io.Discard}
 	for _, args := range [][]string{
 		{"a", "b"},
+		{"--", "-invalid"},
+		{"user@host", "--remote-port", "0"},
 		{"--port", "abc"},
 		{"--port", "70000"},
 		{"--remote-port", "-1"},
