@@ -11,23 +11,41 @@ import (
 // state is the cursor (which file, inode, and how far into it every channel has been
 // offered the lines) plus each channel's queue of lines to retry.
 type state struct {
-	Inode               uint64                 `json:"inode"`
-	Offset              int64                  `json:"offset"`
+	cursor
 	ConsecutiveFailures int                    `json:"consecutive_failures"`
 	Retry               map[string][]retryItem `json:"retry,omitempty"`
 	Aggregate           *aggregate.State       `json:"aggregate,omitempty"`
 }
 
-func loadState() state {
+// loadState reads the state file. A file that exists but cannot be parsed, or
+// that carries a version field — the resident sender's v0.3.0 format, which
+// this one-shot mode must not reinterpret — is an error: the caller reports it
+// and the file is left exactly as it is, rather than silently starting over.
+func loadState() (state, error) {
 	var st state
 	data, err := os.ReadFile(cfg.stateFile)
-	if err != nil || json.Unmarshal(data, &st) != nil {
-		st = state{}
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return st, err
+		}
+		st.Retry = map[string][]retryItem{}
+		return st, nil
+	}
+	var probe map[string]json.RawMessage
+	unreadable := fmt.Errorf("%s: not a state file this mode can read; move it away to start from an empty cursor", cfg.stateFile)
+	if json.Unmarshal(data, &probe) != nil {
+		return st, unreadable
+	}
+	if _, versioned := probe["version"]; versioned {
+		return st, fmt.Errorf("%s: versioned (v0.3.0) state belongs to the resident sender; move it away to start from an empty cursor", cfg.stateFile)
+	}
+	if json.Unmarshal(data, &st) != nil {
+		return st, unreadable
 	}
 	if st.Retry == nil {
 		st.Retry = map[string][]retryItem{}
 	}
-	return st
+	return st, nil
 }
 
 // saveState writes the cursor atomically (tmp + fsync + rename).

@@ -12,6 +12,14 @@ import (
 	"syscall"
 )
 
+// cursor is where the reader stands in the alerts file: which inode it is and
+// how far into it the complete lines have been consumed. Both the one-shot run
+// and the resident sender keep one, in their own state files.
+type cursor struct {
+	Inode  uint64 `json:"inode"`
+	Offset int64  `json:"offset"`
+}
+
 // line is one complete alert line plus where the cursor goes once it is sent.
 type line struct {
 	text  string
@@ -31,7 +39,7 @@ func inodeOf(fi os.FileInfo) uint64 {
 // Handles rename rotation (inode changed → finish the old file via rotated
 // candidates if found, then start the new one at 0) and copytruncate (same
 // inode, cursor no longer on a line boundary → start at 0).
-func readPending(path string, st *state) []line {
+func readPending(path string, cur *cursor) []line {
 	fi, err := os.Stat(path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -43,24 +51,24 @@ func readPending(path string, st *state) []line {
 	var pending []line
 
 	switch {
-	case st.Inode != 0 && st.Inode != curInode:
+	case cur.Inode != 0 && cur.Inode != curInode:
 		// Rename rotation. Try to drain the old inode from common rotated names.
-		if old := findRotated(path, st.Inode); old != "" {
-			pending = append(pending, readFrom(old, st.Offset, st.Inode)...)
+		if old := findRotated(path, cur.Inode); old != "" {
+			pending = append(pending, readFrom(old, cur.Offset, cur.Inode)...)
 		} else {
 			logf("inode changed %d→%d, old file not found; lines after offset %d in the old file are skipped",
-				st.Inode, curInode, st.Offset)
+				cur.Inode, curInode, cur.Offset)
 		}
-		st.Inode, st.Offset = curInode, 0
-	case st.Inode == curInode && !cursorOnBoundary(path, st.Offset, curSize):
+		cur.Inode, cur.Offset = curInode, 0
+	case cur.Inode == curInode && !cursorOnBoundary(path, cur.Offset, curSize):
 		logf("cursor %d no longer on a line boundary (size %d); assuming copytruncate; rereading from 0",
-			st.Offset, curSize)
-		st.Offset = 0
-	case st.Inode == 0:
-		st.Inode = curInode
+			cur.Offset, curSize)
+		cur.Offset = 0
+	case cur.Inode == 0:
+		cur.Inode = curInode
 	}
 
-	return append(pending, readFrom(path, st.Offset, curInode)...)
+	return append(pending, readFrom(path, cur.Offset, curInode)...)
 }
 
 // cursorOnBoundary reports whether offset is 0 or immediately follows a newline (file not truncated).

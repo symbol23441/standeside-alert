@@ -188,11 +188,17 @@ func attempt(c channel.Channel, text string) error {
 
 // backoff is the wait after the n-th failed attempt: base·2^(n-1), at most ALERT_RETRY_BACKOFF_MAX_SEC.
 func backoff(n int) time.Duration {
-	d := cfg.backoffBase
-	for i := 1; i < n && d < cfg.backoffMax; i++ {
+	return backoffFor(cfg.backoffBase, cfg.backoffMax, n)
+}
+
+// backoffFor is backoff for explicit settings, so the resident computes the
+// same waits from the snapshot's resolved values.
+func backoffFor(base, limit time.Duration, n int) time.Duration {
+	d := base
+	for i := 1; i < n && d < limit; i++ {
 		d *= 2
 	}
-	return min(d, cfg.backoffMax)
+	return min(d, limit)
 }
 
 // failed records a failed attempt on it and reports whether to keep retrying it.

@@ -33,8 +33,8 @@ func TestNoChannelMovesCursorAndSaysSo(t *testing.T) {
 	if code := withStderr(&stderr, run); code != 0 {
 		t.Fatalf("run() = %d, want 0; stderr: %s", code, stderr.String())
 	}
-	if st := loadState(); st.Offset != int64(2*len(line)) {
-		t.Fatalf("cursor at %d, want %d", st.Offset, 2*len(line))
+	if st, err := loadState(); err != nil || st.Offset != int64(2*len(line)) {
+		t.Fatalf("cursor at %d (err %v), want %d", st.Offset, err, 2*len(line))
 	}
 	if !strings.Contains(stderr.String(), "no channel configured; 2 line(s) not sent") {
 		t.Fatalf("log does not say no channel: %q", stderr.String())

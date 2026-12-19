@@ -119,6 +119,45 @@ func Entries(data []byte) ([]RuleEntry, error) {
 	return out, nil
 }
 
+// Build compiles entries against an in-memory template set, the way Load
+// compiles a rules file against the templates/ directory next to it. It is the
+// entry point for a caller that holds a whole configuration set as data — the
+// config store's snapshot — instead of loose files. Every problem is returned
+// as an error naming the rule, exactly like Load's.
+func Build(entries []RuleEntry, templates map[string]string, opts Options) (*Rules, error) {
+	rs := &Rules{location: opts.Location}
+	for i, e := range entries {
+		r, err := ruleJSON{When: e.When, Action: e.Action, Template: e.Template, To: e.To}.compileFrom(func(name string) (*template, error) {
+			return templateFrom(templates, name)
+		})
+		if err != nil {
+			return nil, fmt.Errorf("rule %d: %v", i+1, err)
+		}
+		rs.rules = append(rs.rules, r)
+	}
+	return rs, nil
+}
+
+// templateFrom reads one template out of an in-memory template set, the way
+// loadTemplate reads one out of a directory.
+func templateFrom(templates map[string]string, name string) (*template, error) {
+	if name == "" {
+		return nil, fmt.Errorf("no template given")
+	}
+	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
+		return nil, fmt.Errorf("template %q: must be a file name in the template set", name)
+	}
+	text, ok := templates[name]
+	if !ok {
+		return nil, fmt.Errorf("template %q: not in the template set", name)
+	}
+	t, err := parseTemplate(text)
+	if err != nil {
+		return nil, fmt.Errorf("template %q: %v", name, err)
+	}
+	return t, nil
+}
+
 // MarshalRules is the rules file for entries: pretty-printed JSON with a
 // trailing newline, the bytes a later Load reads back.
 func MarshalRules(entries []RuleEntry) ([]byte, error) {
@@ -163,6 +202,12 @@ func named(where string, err error) error {
 }
 
 func (e ruleJSON) compile(dir string) (rule, error) {
+	return e.compileFrom(func(name string) (*template, error) { return loadTemplate(dir, name) })
+}
+
+// compileFrom compiles one rule against a template source: loadTemplate for a
+// rules file on disk, templateFrom for an in-memory set (Build).
+func (e ruleJSON) compileFrom(templates func(string) (*template, error)) (rule, error) {
 	when, err := match.Parse(e.When)
 	if err != nil {
 		return rule{}, fmt.Errorf("condition: %v", err)
@@ -180,17 +225,17 @@ func (e ruleJSON) compile(dir string) (rule, error) {
 	if len(e.To) > 0 && e.Action == "filter" {
 		return rule{}, fmt.Errorf("filter takes no to")
 	}
-	r, err := e.compileAction(dir, when)
+	r, err := e.compileAction(templates, when)
 	if len(e.To) > 0 {
 		r.to = append([]int(nil), e.To...)
 	}
 	return r, err
 }
 
-func (e ruleJSON) compileAction(dir string, when match.Set) (rule, error) {
+func (e ruleJSON) compileAction(templates func(string) (*template, error), when match.Set) (rule, error) {
 	switch e.Action {
 	case "render":
-		t, err := loadTemplate(dir, e.Template)
+		t, err := templates(e.Template)
 		if err != nil {
 			return rule{}, err
 		}

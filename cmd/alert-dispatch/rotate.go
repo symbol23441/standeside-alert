@@ -23,14 +23,14 @@ func housekeeping(st *state) {
 		if _, err := rotateIfDue(cfg.alertsFile, st, true); err != nil {
 			return err
 		}
-		if err := pruneArchives(cfg.alertsFile); err != nil {
+		if err := pruneArchives(cfg.alertsFile, cfg.retainDays, cfg.compress); err != nil {
 			return err
 		}
 		for _, path := range sentLogs() {
 			if _, err := rotateIfDue(path, st, false); err != nil {
 				return err
 			}
-			if err := pruneArchives(path); err != nil {
+			if err := pruneArchives(path, cfg.retainDays, cfg.compress); err != nil {
 				return err
 			}
 		}
@@ -57,6 +57,43 @@ func sentLogs() []string {
 	return out
 }
 
+// rotateDue is the stat-and-rename core the one-shot run and the resident both
+// use: path rotates to path.<YYYY-MM-DD>[.n] when a new UTC day has begun or
+// the file exceeds maxBytes. guard, when set, gets the file info before the
+// rename and vetoes the rotation (the source file rotates only when the cursor
+// sits at its EOF). Returns the target path and the file's inode after a
+// rename; the inode is unchanged by it and is what a caller draining the tail
+// of the old file needs.
+func rotateDue(path string, maxBytes int64, guard func(fi os.FileInfo) bool) (target string, inode uint64, rotated bool, err error) {
+	fi, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", 0, false, nil
+	}
+	if err != nil {
+		return "", 0, false, err
+	}
+	if fi.Size() == 0 {
+		return "", 0, false, nil
+	}
+	stamp := utcDay(fi.ModTime())
+	if utcDay(time.Now()) == stamp && fi.Size() < maxBytes {
+		return "", 0, false, nil
+	}
+	if guard != nil && !guard(fi) {
+		return "", 0, false, nil
+	}
+	inode = inodeOf(fi)
+	target = path + "." + stamp
+	for n := 1; exists(target) || exists(target+".gz"); n++ {
+		target = fmt.Sprintf("%s.%s.%d", path, stamp, n)
+	}
+	if err := os.Rename(path, target); err != nil {
+		return "", 0, false, err
+	}
+	logf("rotated %s -> %s", path, target)
+	return target, inode, true, nil
+}
+
 // rotateIfDue renames path to path.<YYYY-MM-DD>[.n] when a new UTC day has begun
 // or the file exceeds ALERT_ROTATE_MAX_BYTES. Writers keep opening path with
 // O_APPEND, so their next write recreates it. Reports whether it rotated.
@@ -66,32 +103,14 @@ func sentLogs() []string {
 // drained from the renamed file right here, then the cursor is reset so the
 // next run starts the new file at 0.
 func rotateIfDue(path string, st *state, isSource bool) (bool, error) {
-	fi, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+	var guard func(fi os.FileInfo) bool
+	if isSource {
+		guard = func(fi os.FileInfo) bool { return inodeOf(fi) == st.Inode && fi.Size() == st.Offset }
 	}
-	if err != nil {
-		return false, err
+	target, inode, rotated, err := rotateDue(path, cfg.rotateMaxBytes, guard)
+	if err != nil || !rotated {
+		return rotated, err
 	}
-	if fi.Size() == 0 {
-		return false, nil
-	}
-	stamp := utcDay(fi.ModTime())
-	if utcDay(time.Now()) == stamp && fi.Size() < cfg.rotateMaxBytes {
-		return false, nil
-	}
-	inode := inodeOf(fi)
-	if isSource && (inode != st.Inode || fi.Size() != st.Offset) {
-		return false, nil
-	}
-	target := path + "." + stamp
-	for n := 1; exists(target) || exists(target+".gz"); n++ {
-		target = fmt.Sprintf("%s.%s.%d", path, stamp, n)
-	}
-	if err := os.Rename(path, target); err != nil {
-		return false, err
-	}
-	logf("rotated %s -> %s", path, target)
 	if isSource {
 		for _, l := range readFrom(target, st.Offset, inode) {
 			deliver(st, mark(l.text)) // failures land in the retry queues, saved just below
@@ -111,11 +130,13 @@ func exists(p string) bool {
 	return err == nil
 }
 
-// pruneArchives deletes archives older than ALERT_RETAIN_DAYS and gzips archives not from today.
-func pruneArchives(path string) error {
+// pruneArchives deletes archives older than retainDays and gzips archives not
+// from today. retainDays and compress come from the caller's settings: the
+// one-shot run passes its own, the resident the snapshot's resolved values.
+func pruneArchives(path string, retainDays int, compress bool) error {
 	dir := filepath.Dir(path)
 	base := filepath.Base(path) + "."
-	cutoff := time.Now().Add(-time.Duration(cfg.retainDays) * 24 * time.Hour)
+	cutoff := time.Now().Add(-time.Duration(retainDays) * 24 * time.Hour)
 	today := utcDay(time.Now())
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -138,7 +159,7 @@ func pruneArchives(path string) error {
 				return err
 			}
 			logf("removed expired archive %s", name)
-		case cfg.compress && !strings.HasSuffix(name, ".gz") && !strings.HasPrefix(name[len(base):], today):
+		case compress && !strings.HasSuffix(name, ".gz") && !strings.HasPrefix(name[len(base):], today):
 			if err := gzipFile(p, mtime); err != nil {
 				return err
 			}

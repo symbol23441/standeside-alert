@@ -341,7 +341,11 @@ func run() int {
 		logf("%v", err)
 		return 1
 	}
-	st := loadState()
+	st, err := loadState()
+	if err != nil {
+		logf("%v", err) // an unreadable state file: leave it exactly as it is
+		return 1
+	}
 	if !aggregating() {
 		st.Aggregate = nil // aggregation is off: drop whatever an earlier run saved
 	} else {
@@ -352,7 +356,7 @@ func run() int {
 	}
 	retryQueues(&st)
 
-	pending := readPending(cfg.alertsFile, &st)
+	pending := readPending(cfg.alertsFile, &st.cursor)
 	sent := 0
 	for _, p := range pending[:min(len(pending), max(cfg.batchMax, 0))] {
 		if !aggregating() || isSelfAlert(p.text) || mark(p.text) != p.text {
@@ -381,7 +385,7 @@ func run() int {
 	if tally.failed > 0 {
 		st.ConsecutiveFailures++
 		if st.ConsecutiveFailures == cfg.failAlertAfter {
-			selfAlert(st.ConsecutiveFailures, tally.lastErr.Error())
+			selfAlert(cfg.alertsFile, cfg.channel, st.ConsecutiveFailures, tally.lastErr.Error())
 		}
 	} else if waiting == "" {
 		st.ConsecutiveFailures = 0
@@ -422,11 +426,11 @@ func saveStateLogged(st state) bool {
 }
 
 // selfAlert appends a dispatch_failing record to the alert file itself.
-func selfAlert(n int, errText string) {
+func selfAlert(path, channelDesc string, n int, errText string) {
 	rec := fmt.Sprintf(`{"ts": %s, "src": "alert-dispatch", "kind": "dispatch_failing", "consecutive_failures": %d, "channel": %s, "error": %s}`,
 		jsonString(time.Now().UTC().Format("2006-01-02T15:04:05Z")), n,
-		jsonString(cfg.channel), jsonString(clipRunes(errText, 300)))
-	f, err := os.OpenFile(cfg.alertsFile, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o666)
+		jsonString(channelDesc), jsonString(clipRunes(errText, 300)))
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o666)
 	if err == nil {
 		_, err = f.WriteString(rec + "\n")
 		if cerr := f.Close(); err == nil {

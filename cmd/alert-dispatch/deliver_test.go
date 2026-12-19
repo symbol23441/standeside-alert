@@ -44,7 +44,10 @@ func setup(t *testing.T, retryMax int, cs ...*stub) (*time.Time, *state) {
 	now = func() time.Time { return clock }
 	tally.failed, tally.lastErr = 0, nil
 	t.Cleanup(func() { now, chans = time.Now, nil })
-	st := loadState()
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
 	return &clock, &st
 }
 
@@ -145,8 +148,8 @@ func TestRetryQueuesSurviveStateFile(t *testing.T) {
 	if err := saveState(*st); err != nil {
 		t.Fatal(err)
 	}
-	if got := loadState(); !reflect.DeepEqual(got.Retry, st.Retry) {
-		t.Fatalf("loaded %+v, saved %+v", got.Retry, st.Retry)
+	if got, err := loadState(); err != nil || !reflect.DeepEqual(got.Retry, st.Retry) {
+		t.Fatalf("loaded (%v) %+v, saved %+v", err, got.Retry, st.Retry)
 	}
 }
 
@@ -217,7 +220,10 @@ func TestFilteredAlertReachesNoChannel(t *testing.T) {
 	if code := run(); code != 0 {
 		t.Fatalf("run exit %d", code)
 	}
-	st2 := loadState()
+	st2, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if st2.Offset != int64(len(line)+1) {
 		t.Fatalf("cursor offset %d, want %d", st2.Offset, len(line)+1)
 	}
