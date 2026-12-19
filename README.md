@@ -89,7 +89,7 @@ cat bin/data/alerts-sent.log
    ```sh
    server=user@host  # 替换为你的 SSH 用户名和服务器地址
    ssh "$server" 'mkdir -p ~/alert'
-   scp alert-linux-amd64 "$server:alert/alert"
+   scp alert-linux-amd64 "${server}:alert/alert"
    ssh -t "$server" 'chmod +x ~/alert/alert && ~/alert/alert install'
    ```
 
