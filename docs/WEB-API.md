@@ -93,7 +93,7 @@
 ### 导出与导入
 
 - `GET /api/export/full` → ZIP 附件（**含密钥**，前端必须在触发前明确提示）。文件名形如 `alert-config-full-20261220T101500Z.zip`。
-- `GET /api/export/redacted` → 脱敏 ZIP：移除所有声明为密钥的参数值、`web_token`、URL 中的 userinfo（`user:pass@`）。注意：自定义 webhook 地址本身可能就含 token，脱敏包用于分享结构，不等于可以公开。
+- `GET /api/export/redacted` → 脱敏 ZIP。移除：所有声明为密钥的参数值；可能内嵌凭据的整值——自定义 webhook 地址 `ALERT_WEBHOOK_URL`（token 通常在 URL path/query 里）和 exec 命令 `ALERT_EXEC_COMMAND`（命令参数里可能带凭据）；settings 的 `web_token`；其余保留值中的 URL userinfo（`user:pass@`）。保留名称、类型、启停、服务器地址、话题、chat id 等非凭据字段，所以脱敏包可成功导入：缺必填凭据的渠道在预览中列出（`missing_credentials.disable: true`）并自动停用，补齐凭据后再启用。注意：模板正文等手写内容里的凭据不在移除范围，脱敏包用于分享结构，不等于可以公开。
 - `POST /api/import/preview`：`multipart/form-data`，字段 `archive`（ZIP 文件）。响应：
 
 ```json

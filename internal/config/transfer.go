@@ -9,12 +9,17 @@ package config
 // is an error, which is what keeps a hostile archive from naming paths outside
 // the set ("../x" never matches an accepted name).
 //
-// A redacted archive drops every value a channel declares Secret and the
-// web_token from settings.json, and strips the userinfo (user:pass@host) from
-// the URL values that remain. A path token in a webhook URL is not userinfo
-// and is not touched: the sanitized archive is for sharing a configuration's
-// shape, not for moving credentials — full export, or copying the directory,
-// is how credentials travel.
+// A redacted archive drops every value a channel declares Secret, the
+// web_token from settings.json, and the whole value of the declared
+// variables that carry credentials without being marked Secret: a custom
+// webhook URL usually hides its token in the path or query, and an exec
+// command can put tokens or passwords in its arguments, so neither survives
+// partial editing. The URL values that remain (a server address, say) lose
+// their userinfo (user:pass@host). What is left is the configuration's
+// shape — names, types, topics, chat ids, server addresses, rules,
+// templates — and an import of it turns the channels whose required
+// credentials are gone off, with the preview naming what to fill in. Full
+// export, or copying the directory, is how credentials travel.
 //
 // Import reports what the change does to the sender's retry queues before it
 // happens: an instance whose type or parameters change, or that the set no
@@ -306,9 +311,11 @@ func readZipFile(f *zip.File) ([]byte, error) {
 }
 
 // redactSet returns sb with the credentials gone: every value a channel
-// declares Secret, the settings' web_token, and the userinfo of the URL
-// values that stay. The channels and their other values are untouched, so an
-// import sees the same set minus its credentials.
+// declares Secret, the whole value of the variables that carry credentials
+// without being declared Secret (droppedVars), the settings' web_token, and
+// the userinfo of the URL values that stay. The channels and their other
+// values are untouched, so an import sees the same set minus its
+// credentials.
 func redactSet(sb setBytes) (setBytes, error) {
 	out := sb
 	var settings Settings
@@ -330,7 +337,7 @@ func redactSet(sb setBytes) (setBytes, error) {
 	}
 	for i, c := range channels {
 		for k, v := range c.Config {
-			if secretVar(c.Type, k) {
+			if dropValue(c.Type, k) {
 				delete(c.Config, k)
 				continue
 			}
@@ -348,16 +355,29 @@ func redactSet(sb setBytes) (setBytes, error) {
 	return out, nil
 }
 
-// secretVar reports whether name is a variable of typ the declarations mark
-// Secret. An unknown type or name is not a secret (and was refused earlier).
-func secretVar(typ, name string) bool {
+// droppedVars names the declared variables redaction removes whole even
+// though the declaration does not mark them Secret: their value carries
+// credentials inside a larger string, and no partial edit — a query stripped
+// here, a flag kept there — can prove the rest is inert. The declarations
+// stay the source of truth: a name here only drops values on a channel
+// whose declaration actually lists it.
+var droppedVars = map[string]bool{
+	"ALERT_WEBHOOK_URL":  true, // the webhook's token usually lives in the URL's path or query
+	"ALERT_EXEC_COMMAND": true, // the command line can embed tokens or passwords in its arguments
+}
+
+// dropValue reports whether a channel of typ must lose the value it holds
+// for name: the declaration marks the variable Secret, or the variable is
+// known to carry credentials however it is filled. An unknown type or name
+// keeps its value — parseChannels already refused both.
+func dropValue(typ, name string) bool {
 	vars, ok := channel.Vars(typ)
 	if !ok {
 		return false
 	}
 	for _, v := range vars {
 		if v.Name == name {
-			return v.Secret
+			return v.Secret || droppedVars[name]
 		}
 	}
 	return false

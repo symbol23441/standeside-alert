@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"standeside-alert/internal/channel"
 	"standeside-alert/internal/postproc"
 )
 
@@ -166,7 +168,9 @@ func TestExportFull(t *testing.T) {
 }
 
 // A redacted export keeps the shape and drops the credentials: the Secret
-// values, the settings' web_token, and the userinfo of the URLs that stay.
+// values, the webhook URL and exec command that carry them without being
+// declared Secret, the settings' web_token, and the userinfo of the URLs
+// that stay. Every entry of the archive is searched, not only channels.json.
 func TestExportRedacted(t *testing.T) {
 	s := mustOpen(t, t.TempDir())
 	seedSet(t, s)
@@ -181,16 +185,16 @@ func TestExportRedacted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}
-	channels := zipEntry(t, data, channelsName)
-	for _, secret := range []string{"s3cret-signing-key", "user:pass", "tok-123", "00000000-0000"} {
-		if strings.Contains(channels, secret) || strings.Contains(zipEntry(t, data, settingsName), secret) {
-			t.Errorf("redacted export still contains %q", secret)
+	for _, secret := range []string{"s3cret-signing-key", "user:pass", "tok-123", "00000000-0000", "https://example.com/hook"} {
+		for _, entry := range zipNames(t, data) {
+			if strings.Contains(zipEntry(t, data, entry), secret) {
+				t.Errorf("redacted export still contains %q, in %s", secret, entry)
+			}
 		}
 	}
-	if !hasAll(channels, "值班飞书", "中转") ||
+	if !hasAll(zipEntry(t, data, channelsName), "值班飞书", "中转") ||
 		!hasAll(zipEntry(t, data, rulesName), "down.tmpl") ||
-		!hasAll(zipEntry(t, data, "templates/down.tmpl"), "告警 ${kind}") ||
-		!hasAll(zipEntry(t, data, channelsName), "https://example.com/hook") {
+		!hasAll(zipEntry(t, data, "templates/down.tmpl"), "告警 ${kind}") {
 		t.Error("redacted export lost the set's shape")
 	}
 }
@@ -238,7 +242,9 @@ func TestImportRoundTrip(t *testing.T) {
 }
 
 // Importing a sanitized archive disables the channels whose required
-// credentials are gone, and leaves the others alone.
+// credentials are gone — both of them here, the feishu instance whose
+// webhook and signing secret were dropped and the generic webhook whose
+// URL was dropped whole — and still imports as a whole.
 func TestImportRedactedDisables(t *testing.T) {
 	src := mustOpen(t, t.TempDir())
 	seedSet(t, src)
@@ -252,31 +258,33 @@ func TestImportRedactedDisables(t *testing.T) {
 	if err != nil {
 		t.Fatalf("preview: %v", err)
 	}
-	if !preview.Redacted || len(preview.MissingCredentials) != 1 {
+	if !preview.Redacted || len(preview.MissingCredentials) != 2 {
 		t.Fatalf("preview = %+v", preview)
 	}
-	mc := preview.MissingCredentials[0]
-	if mc.ID != 1 || mc.Type != "feishu" || !mc.Disable || len(mc.Missing) != 1 || mc.Missing[0] != "ALERT_FEISHU_WEBHOOK" {
-		t.Errorf("missing credentials = %+v", mc)
+	if mc := preview.MissingCredentials[0]; mc.ID != 1 || mc.Type != "feishu" || !mc.Disable ||
+		len(mc.Missing) != 1 || mc.Missing[0] != "ALERT_FEISHU_WEBHOOK" {
+		t.Errorf("missing credentials[0] = %+v", mc)
 	}
-	// The generic webhook kept its URL (only the userinfo went), so it is
-	// not missing anything.
+	if mc := preview.MissingCredentials[1]; mc.ID != 2 || mc.Type != "webhook" || !mc.Disable ||
+		len(mc.Missing) != 1 || mc.Missing[0] != "ALERT_WEBHOOK_URL" {
+		t.Errorf("missing credentials[1] = %+v", mc)
+	}
 	report, err := dst.Import(archive, "", noEnv)
 	if err != nil {
 		t.Fatalf("import: %v", err)
 	}
-	if len(report.Disabled) != 1 || report.Disabled[0].ID != 1 {
+	if len(report.Disabled) != 2 || report.Disabled[0].ID != 1 || report.Disabled[1].ID != 2 {
 		t.Fatalf("disabled = %+v", report.Disabled)
 	}
 	c, _ := dst.Current().Channel(1)
 	if c.IsEnabled() {
 		t.Error("channel 1 should have been imported disabled")
 	}
-	if c.Config["ALERT_FEISHU_SECRET"] != "" {
-		t.Errorf("secret survived the redaction: %q", c.Config["ALERT_FEISHU_SECRET"])
+	if c.Config["ALERT_FEISHU_SECRET"] != "" || c.Config["ALERT_FEISHU_WEBHOOK"] != "" {
+		t.Errorf("a credential survived the redaction: %+v", c.Config)
 	}
 	c2, _ := dst.Current().Channel(2)
-	if !c2.IsEnabled() || c2.Config["ALERT_WEBHOOK_URL"] != "https://example.com/hook" {
+	if c2.IsEnabled() || c2.Config["ALERT_WEBHOOK_URL"] != "" {
 		t.Errorf("channel 2 = %+v", c2)
 	}
 }
@@ -435,6 +443,10 @@ func TestImportRejects(t *testing.T) {
 		}), "format 2"},
 		{"unexpected file", buildArchiveBytes(t, fullSet(map[string]string{"README": "hello"})), `unexpected file "README"`},
 		{"traversal", buildArchiveBytes(t, fullSet(map[string]string{"templates/../../evil.tmpl": "x"})), "not a valid template file name"},
+		{"traversal out of the set", buildArchiveBytes(t, fullSet(map[string]string{"../evil.json": "{}"})), `unexpected file "../evil.json"`},
+		{"absolute name", buildArchiveBytes(t, fullSet(map[string]string{"/etc/alerts/evil.json": "{}"})), `unexpected file "/etc/alerts/evil.json"`},
+		{"backslash name", buildArchiveBytes(t, fullSet(map[string]string{`templates\..\evil.tmpl`: "x"})), `unexpected file`},
+		{"deep traversal", buildArchiveBytes(t, fullSet(map[string]string{"templates/a/../../../evil.tmpl": "x"})), "not a valid template file name"},
 		{"bad template name", buildArchiveBytes(t, fullSet(map[string]string{"templates/a/b.tmpl": "x"})), "not a valid template file name"},
 		{"missing aggregates", buildArchiveBytes(t, map[string]string{
 			manifestName: manifest, settingsName: "{}\n", channelsName: "{\"next_id\":1,\"channels\":[]}\n", rulesName: "[]\n",
@@ -583,5 +595,210 @@ func TestExportSeesDisk(t *testing.T) {
 	}
 	if !strings.Contains(zipEntry(t, data, settingsName), "Asia/Shanghai") {
 		t.Error("export did not see the file on disk")
+	}
+}
+
+// markerChannels builds one instance of every declared channel type, with a
+// unique fake marker in every value redaction must drop — the Secret values,
+// the webhook URL, the exec command — and an inert fill value in every other
+// declared variable, so the redacted archive has plenty of shape to keep.
+func markerChannels(t *testing.T) []Channel {
+	t.Helper()
+	var out []Channel
+	id := 0
+	for _, g := range channel.Groups {
+		for _, typ := range g.Channels {
+			id++
+			vars, ok := channel.Vars(typ)
+			if !ok {
+				t.Fatalf("no declaration for channel type %q", typ)
+			}
+			cfg := map[string]string{}
+			for _, v := range vars {
+				if v.Internal {
+					continue
+				}
+				if v.Secret || droppedVars[v.Name] {
+					cfg[v.Name] = "MARKER-" + typ + "-" + v.Name
+					continue
+				}
+				cfg[v.Name] = "fill-" + v.Name
+			}
+			out = append(out, Channel{ID: id, Name: "渠道-" + typ, Type: typ, Config: cfg})
+		}
+	}
+	return out
+}
+
+// The cross-channel check: one instance of every channel type, each Secret
+// value, webhook URL and exec command carrying a unique fake marker, plus
+// the settings' web_token. The full export must hold all of them (完整 means
+// the credentials travel); the redacted export must hold none of them — in
+// any of its files — and its file set must be exactly the flat layout an
+// import accepts. Importing the redacted archive then succeeds with the
+// channels whose required credentials were dropped disabled and the rest on.
+func TestExportRedactedAllChannels(t *testing.T) {
+	s := mustOpen(t, t.TempDir())
+	channels := markerChannels(t)
+	next := s.Current().Clone()
+	next.Channels = channels
+	next.NextID = len(channels) + 1
+	next.Rules = []postproc.RuleEntry{{When: `kind="down"`, Action: "render", Template: "all.tmpl", To: []int{1}}}
+	next.Templates = map[string]string{"all.tmpl": "告警 ${kind}\n"}
+	next.Aggregates = []byte("[]\n")
+	if err := s.Save(next, "", "seed every channel"); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	token := "MARKER-settings-web_token"
+	next.Settings.WebToken = &token
+	if err := s.Save(next, s.Digest(), "add web token"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The full export holds every marker: nothing was dropped from the set
+	// that produced it.
+	full, err := s.ExportArchive(false)
+	if err != nil {
+		t.Fatalf("full export: %v", err)
+	}
+	fullChannels := zipEntry(t, full, channelsName)
+	for _, c := range channels {
+		for _, v := range c.Config {
+			if strings.HasPrefix(v, "MARKER-") && !strings.Contains(fullChannels, v) {
+				t.Errorf("full export lost marker %q", v)
+			}
+		}
+	}
+	if !strings.Contains(zipEntry(t, full, settingsName), token) {
+		t.Error("full export lost the web token")
+	}
+
+	// The redacted export holds none of them, in any of its files, and
+	// carries exactly the flat layout.
+	red, err := s.ExportArchive(true)
+	if err != nil {
+		t.Fatalf("redacted export: %v", err)
+	}
+	want := map[string]bool{
+		manifestName: true, settingsName: true, channelsName: true,
+		rulesName: true, aggregatesName: true, "templates/all.tmpl": true,
+	}
+	got := map[string]bool{}
+	for _, name := range zipNames(t, red) {
+		got[name] = true
+		body := zipEntry(t, red, name)
+		for _, c := range channels {
+			for _, v := range c.Config {
+				if strings.Contains(body, v) && strings.HasPrefix(v, "MARKER-") {
+					t.Errorf("%s in the redacted export still contains marker %q", name, v)
+				}
+			}
+		}
+		if strings.Contains(body, token) {
+			t.Errorf("%s in the redacted export still contains %q", name, token)
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("redacted archive entries = %v, want exactly %v", got, want)
+	}
+	for name := range want {
+		if !got[name] {
+			t.Errorf("redacted archive is missing %s", name)
+		}
+	}
+	// The shape survives: the channels, their names and their inert fields.
+	if !hasAll(zipEntry(t, red, channelsName), "渠道-exec", "渠道-webhook", "渠道-feishu",
+		"fill-ALERT_NTFY_TOPIC", "fill-ALERT_GOTIFY_URL", "fill-ALERT_TELEGRAM_CHAT_ID") {
+		t.Error("redacted export lost the set's shape")
+	}
+
+	// A fresh directory imports the redacted archive: the preview names
+	// what to fill in for every channel it will turn off, the import
+	// disables exactly those, and nothing else.
+	dst := mustOpen(t, t.TempDir())
+	preview, err := dst.ImportPreview(red, noEnv)
+	if err != nil {
+		t.Fatalf("preview: %v", err)
+	}
+	if !preview.Redacted || preview.Channels != len(channels) {
+		t.Fatalf("preview = %+v", preview)
+	}
+	report, err := dst.Import(red, "", noEnv)
+	if err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	disabled := map[int]bool{}
+	for _, d := range report.Disabled {
+		disabled[d.ID] = true
+	}
+	for _, mc := range preview.MissingCredentials {
+		if !mc.Disable {
+			t.Errorf("preview says channel %d would stay on: %+v", mc.ID, mc)
+		}
+		if !disabled[mc.ID] {
+			t.Errorf("import did not disable channel %d: %+v", mc.ID, report.Disabled)
+		}
+	}
+	for _, c := range dst.Current().Channels {
+		// file, ntfy and email have no required credential in the set
+		// (their required fields are inert values), so they stay on.
+		on := c.Type == "file" || c.Type == "ntfy" || c.Type == "email"
+		if c.IsEnabled() != on {
+			t.Errorf("channel %d (%s) enabled = %v, want %v", c.ID, c.Type, c.IsEnabled(), on)
+		}
+	}
+}
+
+// The upload caps hold: an entry that inflates past the per-file cap, more
+// entries than an archive may carry, and an archive bigger than the whole
+// cap are all refused before anything is parsed or written.
+func TestImportArchiveLimits(t *testing.T) {
+	// One entry inflating past the per-file cap: the archive itself is
+	// tiny, the template inside is not.
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.Create("templates/huge.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(bytes.Repeat([]byte("x"), maxArchiveFileBytes+1)); err != nil {
+		t.Fatal(err)
+	}
+	zw.Close()
+	if _, _, err := readArchive(buf.Bytes()); err == nil || !strings.Contains(err.Error(), "is larger than") {
+		t.Errorf("inflating entry: err = %v", err)
+	}
+
+	// More entries than an archive may carry.
+	buf.Reset()
+	zw = zip.NewWriter(&buf)
+	for i := 0; i <= maxArchiveFiles; i++ {
+		w, err := zw.Create(fmt.Sprintf("f%04d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	zw.Close()
+	if _, _, err := readArchive(buf.Bytes()); err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Errorf("too many entries: err = %v", err)
+	}
+
+	// An archive bigger than the whole cap: one entry stored uncompressed,
+	// so the archive itself is over the line.
+	buf.Reset()
+	zw = zip.NewWriter(&buf)
+	w, err = zw.CreateHeader(&zip.FileHeader{Name: "big", Method: zip.Store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(bytes.Repeat([]byte{0}, maxArchiveBytes+1)); err != nil {
+		t.Fatal(err)
+	}
+	zw.Close()
+	if _, _, err := readArchive(buf.Bytes()); err == nil || !strings.Contains(err.Error(), "the archive is larger than") {
+		t.Errorf("oversized archive: err = %v", err)
 	}
 }
