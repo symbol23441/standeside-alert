@@ -43,24 +43,36 @@
 
 ## 快速体验
 
-需要 Go 1.22 或更新版本。下面在本机把一条告警"发"到本地文件，全程不需要任何账号，也不出网：
+用「本地文件」渠道收发第一条告警，无需注册账号或申请密钥。请先安装 Git 和 Go 1.22 或更高版本。
+
+**1. 从 GitHub 拉取代码，编译并启动**
 
 ```sh
-cd 源码目录
-mkdir -p /tmp/alert-try
-go build -o /tmp/alert-try/alert ./cmd/alert-dispatch   # 唯一的发布程序从这一个包构建
-cd /tmp/alert-try
-./alert                                                 # 前台：发送方 + 配置网页
+git clone https://github.com/symbol23441/standeside-alert.git
+cd standeside-alert
+go build -o bin/alert ./cmd/alert-dispatch
+./bin/alert
 ```
 
-启动后它打印实际使用的配置目录、告警文件路径和网页地址。浏览器打开打印的网页地址（默认 `http://127.0.0.1:8099`），首页选择渠道类型里的**本地文件**并保存。再开一个终端写入一条告警：
+**2. 添加本地文件渠道**
+
+打开终端显示的 Web 地址（默认 [http://127.0.0.1:8099](http://127.0.0.1:8099)），点击「添加渠道」→「本地文件」，保留默认设置并保存。
+
+**3. 发送并查看告警**
+
+保持服务运行，在另一个终端进入刚才克隆的 `standeside-alert` 目录，执行：
 
 ```sh
-cd /tmp/alert-try && ./alert send "磁盘快满了"
-cat data/alerts-sent.log          # 本地文件渠道把它写到了这里
+./bin/alert send "磁盘快满了"
 ```
 
-`alert send` 会自动找到正在运行的本地体验的告警文件，不用指定路径。换真实渠道时，在网页上选对应类型、填上它的必填项（怎么申请凭据见 [docs/CHANNELS.md](docs/CHANNELS.md)），用卡片上的「测试」确认能收到。
+等待约 3 秒，再查看投递结果：
+
+```sh
+cat bin/data/alerts-sent.log
+```
+
+看到「磁盘快满了」就说明投递成功。体验结束后，在第一个终端按 `Ctrl+C` 停止服务。
 
 ## 安装到服务器
 
@@ -75,24 +87,21 @@ cat data/alerts-sent.log          # 本地文件渠道把它写到了这里
 2. **传上去并安装**。在自己的电脑上执行（把程序放到一个固定目录，例如 `~/alert`）：
 
    ```sh
-   ssh <user>@<host> mkdir -p '~/alert'
-   scp alert-linux-amd64 <user>@<host>:'~/alert/alert'
-   ssh -t <user>@<host> '~/alert/alert install'
+   server=user@host  # 替换为你的 SSH 用户名和服务器地址
+   ssh "$server" 'mkdir -p ~/alert'
+   scp alert-linux-amd64 "$server:alert/alert"
+   ssh -t "$server" 'chmod +x ~/alert/alert && ~/alert/alert install'
    ```
 
-   `alert install` 一次完成：初始化配置目录（程序旁边的 `config/`）、准备告警目录 `/var/log/alerts/`、开启 linger、装好并启动 systemd 用户服务 `alert.service`、设置开机启动，然后自检，打印服务状态、实际配置目录、告警文件路径、网页地址和下一步。告警目录和 linger 需要权限时，它会打印要手工执行一次的 sudo 命令。
+安装命令会初始化配置目录、准备告警目录，并启动随系统开机运行的用户服务 `alert.service`。如果提示权限不足，按终端提示执行相应的 `sudo` 命令。详见[安装与故障排查](deploy/install.md)。
 
-3. **添加渠道**。按安装输出的提示，在自己的电脑上执行 `alert web <user>@<host>`，浏览器会打开那台服务器的配置网页（SSH 转发，退出时自动关闭）。首页选择渠道类型——比如未开启签名的飞书机器人，只填 Webhook 就能保存，测试可选。再从「接入指南」复制示例，在服务器上写入第一条告警：
-
-   ```sh
-   ~/alert/alert emit backup_failed msg="rsync exit 23"
-   ```
-
-   对应的群里几秒内收到消息。全程无需修改文件、理解 systemd、配置规则或阅读完整手册。完整步骤、权限说明和故障排查见 [deploy/install.md](deploy/install.md)。
+安装完成后，按下一章的 [Web 配置](#web-配置推荐)添加通知渠道。
 
 ## 配置
 
-全部配置都在**配置目录**这一个目录里，网页和发送方读同一份。目录按这个顺序确定：`--config-dir` 参数、`ALERT_CONFIG_DIR` 环境变量、程序所在目录下的 `config/`。首次使用自动初始化；迁移部署拷走整个目录即可，里面不含绝对路径。
+**只需启用一个通知渠道，就能收到告警。** 规则、模板和聚合都可以按需配置。
+
+Web 页面和发送服务共用同一个**配置目录**，首次运行时自动初始化。程序依次查找 `--config-dir` 参数、`ALERT_CONFIG_DIR` 环境变量，默认使用程序所在目录下的 `config/`。迁移时复制整个配置目录即可。
 
 | 相对路径 | 内容 |
 | ---- | ---- |
@@ -102,82 +111,41 @@ cat data/alerts-sent.log          # 本地文件渠道把它写到了这里
 | `aggregates.json` | 有序聚合规则 |
 | `templates/` | 独立消息模板 |
 
-改动即时生效：网页保存和外部文件修改都会触发整套校验并热加载，新配置有问题时报告具体位置、继续使用上一份有效配置；每次成功变更前的那份配置自动存进 `backups/`（最多五份），网页上可以一键恢复。导出的 ZIP 包含配置文件中的凭据，请妥善保管。
+通过 Web 页面保存或直接修改文件后，服务会自动校验并热加载整套配置。校验失败时，服务会提示错误位置并继续使用上一份有效配置。每次成功变更前的配置会备份到 `backups/`，最多保留五份，可在「基础配置」中恢复。
 
-### 用配置网页
+字段清单和 API 契约见 [docs/WEB-API.md](docs/WEB-API.md)；环境变量的完整对照也在其中对应的设置一节。
 
-在自己的电脑上执行：
+### 直接编辑配置文件
+
+直接修改配置目录中的 JSON 文件即可，消息模板放在 `templates/` 下。配置示例见[渠道配置手册](docs/CHANNELS.md)。
+
+### Web 配置（推荐）
+
+本机服务已启动时，直接打开终端显示的网页地址即可。也可以在自己的电脑上进入源码目录，使用「快速体验」中编译的程序。远程配置时，将 `user@host` 替换为服务器的 SSH 登录地址。
 
 ```sh
-alert web              # 配置本机（本地前台或本机服务）
-alert web user@host    # 经 SSH 转发配置 user@host，退出即关闭转发
+./bin/alert web              # 配置本机（独立配置模式）
+./bin/alert web user@host    # 经 SSH 转发配置 user@host，退出即关闭转发
+# --port         本机访问端口（默认 8099）
+# --remote-port  服务器 Web 端口（默认 8099）
+# --ssh-port     SSH 连接端口（默认沿用本机 SSH 配置，通常为 22）
 ```
 
-页面侧栏从上到下：
+页面免登录，仅监听本机地址。远程配置时，命令会自动打开浏览器，按 `Ctrl+C` 即可关闭转发。
 
-- **通知渠道**（必选）：卡片式管理，支持测试、编辑、复制、启停、删除。必选标记表示接收通知的必要条件；没有启用任何渠道时，首页会提示尚未接通通知。
-- **分发规则与消息模板**：规则列表、消息模板、消息预览。没有配置规则时，告警原文发往所有启用的渠道。
-- **聚合告警**：三类聚合规则（窗口超限、周期统计、超时未恢复），带模拟测试。
-- **基础配置**：运行参数、配置管理（导入、导出 ZIP）和版本历史（最近五份及恢复）。
+在「通知渠道」点击「添加渠道」，选择渠道类型并填写必填项。例如，未开启签名校验的飞书机器人只需填写 Webhook 地址。可以先点击「测试」，确认收到消息后再保存。各渠道的凭据申请方法见[渠道配置手册](docs/CHANNELS.md)。
 
-网页只监听回环地址、免登录；端口被占用时会明确提示改用 `--port`，不会误打开别的服务。发送方和网页共用配置目录，正式服务的网页默认随服务启动，可用 `--web off` 或设置里的开关关闭。
+保存后，可从「接入指南」复制业务代码示例，或在服务器上发送一条告警验证完整通路：
 
-### 直接编辑文件
-
-技术用户可以直接改配置目录里的 JSON，改完即被热加载。例如发到一个飞书群，在 `channels.json` 里加一张卡片：
-
-```json
-{
-  "next_id": 2,
-  "channels": [
-    {"id": 1, "name": "运维群", "type": "feishu",
-     "config": {"ALERT_FEISHU_WEBHOOK": "https://open.feishu.cn/open-apis/bot/v2/hook/<你的机器人 token>"}}
-  ]
-}
+```sh
+~/alert/alert send "这是一条测试告警"
 ```
 
-参数键就是各渠道的 `ALERT_*` 变量名；同一种渠道配多个时，实例的参数键加 `_<编号>` 后缀（如 `ALERT_FEISHU_WEBHOOK_2`），编号即规则里引用的数字 ID。`settings.json` 的每一项也都有对应的 `ALERT_*` 环境变量覆盖，运行时覆盖值不回写磁盘。各渠道的变量和申请凭据的方法见 [docs/CHANNELS.md](docs/CHANNELS.md)。
+其他设置按需使用：
 
-### 分发规则与消息模板
-
-默认情况下，告警原样（一行 JSON）发到所有启用的渠道。配置规则后可以：
-
-- **排版**：用模板把告警渲染成易读的文字。
-- **过滤**：心跳之类的告警不发给人。
-- **分流**：不同的告警发到不同的渠道。
-
-规则文件 `rules.json`，按顺序判断，第一条命中的生效，`to` 里的数字是渠道 ID：
-
-```json
-[
-  {"when": "kind=\"heartbeat\"", "action": "filter"},
-  {"when": "src=\"db\"", "action": "render", "template": "example.tmpl", "to": [2]},
-  {"when": "", "action": "render", "template": "example.tmpl"}
-]
-```
-
-模板 `templates/example.tmpl`，`${字段}` 取告警里的值，`${_rest}` 展开其余字段：
-
-```
-【告警】${src} / ${kind}
-内容：${msg}
-${_rest}
-```
-
-上面那条示例告警渲染出来是：
-
-```
-【告警】backup / backup_failed
-内容：rsync exit 23
-ts: 2026-12-02T08:00:00Z
-host: db1
-```
-
-完整语法见 [docs/CHANNELS.md](docs/CHANNELS.md) 的 1.5 节。可以用 `alert --preview '<告警 JSON>'` 在命令行预览一条告警的处理结果。
-
-### 聚合
-
-聚合在分发之前：窗口内超限才报（`window_burst`）、每隔一段汇报一次（`window_count`）、把断连和重连配成对（`pair`）。**匹配的原告警默认被拦截**，不发往渠道，但原始记录仍留在告警文件里可查；想两边都发，在高级设置里勾选「同时发送原始告警」（对应 `"original": "keep"`）。派生告警只进入排在它后面的聚合规则，再进入分发。语法、示例和模拟测试见 [docs/CHANNELS.md](docs/CHANNELS.md) 的 1.6 节。
+- **分发规则与消息模板**：指定哪些告警发到哪些渠道，编辑并预览消息格式。默认将原始 JSON 发送至所有已启用的渠道。
+- **聚合告警**：配置窗口超限、周期统计或超时未恢复规则，并模拟测试。
+- **基础配置**：查看配置目录、调整运行参数、导入导出配置或恢复最近五个备份。导出的 ZIP 包含渠道密钥，请妥善保管。
 
 ## 多语言接入
 
@@ -213,23 +181,6 @@ host: db1
 | `alert --test / --preview / --replay` | 辅助命令：按环境变量发渠道测试消息、单条告警预览、聚合模拟（均不写告警文件） |
 
 `alert web` 的端口：本机网页默认 8099（`--port` 改），远端网页默认也是 8099（`--remote-port` 改），SSH 端口遵循本机 ssh 配置（`--ssh-port` 改，通常 22）。远程示例：`alert web ubuntu@example.org --port 9090 --remote-port 8099 --ssh-port 2222`。
-
-## 常用配置
-
-`settings.json` 里的常用字段（都有同名大写的 `ALERT_*` 环境变量覆盖，网页「基础配置」里也可改）：
-
-| 字段 | 默认值 | 说明 |
-| ---- | ---- | ---- |
-| `alerts_file` | `/var/log/alerts/alerts.ndjson` | 告警文件；本地前台默认是程序旁 `data/alerts.ndjson` |
-| `web_listen` | `127.0.0.1:8099` | 网页监听地址，只允许回环地址 |
-| `web` | 开 | 前台和正式服务是否启动网页 |
-| `tz` | 空 | 消息里显示时间用的时区，如 `Asia/Shanghai` |
-| `max_msg_bytes` | `4000` | 单条消息的最大长度，超出截断 |
-| `retry_max` | `10` | 一条告警在一个渠道上最多尝试几次，`0` 为一直重试 |
-| `batch_max` | `500` | 每轮最多处理多少条积压 |
-| `rotate_max_bytes` / `retain_days` | 64MB / `30` | 告警文件轮转大小与归档保留天数 |
-
-字段清单和 API 契约见 [docs/WEB-API.md](docs/WEB-API.md)；环境变量的完整对照也在其中对应的设置一节。
 
 ## 可靠性
 
