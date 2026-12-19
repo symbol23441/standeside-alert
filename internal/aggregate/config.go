@@ -2,6 +2,10 @@
 // rules: an ordered list of count and pair rules. It is pure computation — it
 // reads no clock and touches no file — except Load, which reads the rules file.
 //
+// A rule takes part only while enabled is not false, which is the default. A
+// rule that matches an original alert intercepts it (the alert goes to no
+// channel); original "keep" sends it on as well.
+//
 // A configuration mistake (the file missing, bad JSON, an unknown field, an
 // invalid matcher or regex) is reported by Load, so the dispatcher stops at
 // start-up instead of quietly aggregating nothing.
@@ -28,7 +32,8 @@ type Rules struct {
 type rule struct {
 	typ        string // "window_burst" | "window_count" | "pair"
 	name       string
-	drop       bool    // original == "drop"
+	enabled    bool    // false once "enabled": false; a disabled rule takes no part
+	drop       bool    // original == "drop", which is the default
 	emitFields []field // in key order
 	def        string  // the rule's canonical JSON, so a changed definition is noticed
 
@@ -73,7 +78,7 @@ var fixedFields = map[string]bool{
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 var commonKeys = map[string]bool{
-	"type": true, "name": true, "original": true, "emit_fields": true,
+	"type": true, "name": true, "enabled": true, "original": true, "emit_fields": true,
 }
 
 var burstKeys = map[string]bool{
@@ -124,13 +129,18 @@ func (rs *Rules) Len() int {
 	return len(rs.rules)
 }
 
-// Longest is the longest window, within or every of any rule, or 0 when there are none.
+// Longest is the longest window, within or every of any rule, or 0 when there
+// are none. Disabled rules do not count: they produce nothing, so nothing
+// waits on their windows.
 func (rs *Rules) Longest() time.Duration {
 	if rs == nil {
 		return 0
 	}
 	var longest time.Duration
 	for _, r := range rs.rules {
+		if !r.enabled {
+			continue
+		}
 		if r.window > longest {
 			longest = r.window
 		}
@@ -227,7 +237,14 @@ func compileRule(entry json.RawMessage) (rule, error) {
 		return r, fmt.Errorf("name %q must match [A-Za-z0-9_-]+", r.name)
 	}
 
-	original := "keep"
+	r.enabled = true
+	if raw, ok := obj["enabled"]; ok {
+		if err := json.Unmarshal(raw, &r.enabled); err != nil {
+			return r, fmt.Errorf("enabled: %v", err)
+		}
+	}
+
+	original := "drop"
 	if raw, ok := obj["original"]; ok {
 		if err := json.Unmarshal(raw, &original); err != nil {
 			return r, fmt.Errorf("original: %v", err)
@@ -508,9 +525,13 @@ func validPath(p string) bool {
 // burstDef and pairDef are one rule with its defaults filled in. They are
 // marshalled in this field order, so two files that mean the same thing produce
 // the same def and a changed definition is visible as a different string.
+// enabled is left out while true, so the def of a rule that was never disabled
+// is the same string an older state file carries; a disabled rule carries
+// "enabled": false, which alone makes its state reset.
 type burstDef struct {
 	Type       string          `json:"type"`
 	Name       string          `json:"name"`
+	Enabled    bool            `json:"enabled,omitempty"`
 	Original   string          `json:"original"`
 	EmitFields json.RawMessage `json:"emit_fields,omitempty"`
 	When       string          `json:"when,omitempty"`
@@ -523,6 +544,7 @@ type burstDef struct {
 type tallyDef struct {
 	Type       string          `json:"type"`
 	Name       string          `json:"name"`
+	Enabled    bool            `json:"enabled,omitempty"`
 	Original   string          `json:"original"`
 	EmitFields json.RawMessage `json:"emit_fields,omitempty"`
 	When       string          `json:"when,omitempty"`
@@ -534,6 +556,7 @@ type tallyDef struct {
 type pairDef struct {
 	Type       string          `json:"type"`
 	Name       string          `json:"name"`
+	Enabled    bool            `json:"enabled,omitempty"`
 	Original   string          `json:"original"`
 	EmitFields json.RawMessage `json:"emit_fields,omitempty"`
 	Open       string          `json:"open"`
@@ -554,17 +577,17 @@ func canonical(r rule, original string) (string, error) {
 	switch r.typ {
 	case "window_count":
 		v = tallyDef{
-			Type: r.typ, Name: r.name, Original: original, EmitFields: fields,
+			Type: r.typ, Name: r.name, Enabled: r.enabled, Original: original, EmitFields: fields,
 			When: r.whenStr, By: r.by, Every: r.everyStr, Threshold: r.threshold,
 		}
 	case "window_burst":
 		v = burstDef{
-			Type: r.typ, Name: r.name, Original: original, EmitFields: fields,
+			Type: r.typ, Name: r.name, Enabled: r.enabled, Original: original, EmitFields: fields,
 			When: r.whenStr, By: r.by, Window: r.windowStr, Threshold: r.threshold, EveryAlert: r.everyAlert,
 		}
 	case "pair":
 		d := pairDef{
-			Type: r.typ, Name: r.name, Original: original, EmitFields: fields,
+			Type: r.typ, Name: r.name, Enabled: r.enabled, Original: original, EmitFields: fields,
 			Open: r.openStr, Close: r.closeStr, Within: r.withinStr, Repeat: r.repeatStr, MaxWait: r.maxWaitStr,
 		}
 		if r.key != "" {

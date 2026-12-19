@@ -57,12 +57,16 @@ func (rs *Rules) Tick(st *State, now time.Time, caughtUp bool) Out {
 	var waiting []pending
 	for i := 0; i < len(rs.rules); i++ {
 		r := &rs.rules[i]
-		raw, derived, notes := rs.tickRule(r, st)
-		st.Rules[r.name] = raw
-		out.Notes = append(out.Notes, notes...)
-		// Produced now, so the rules after i see them before they tick.
-		for _, d := range derived {
-			waiting = append(waiting, pending{start: i + 1, a: decodeDerived(d, st.Watermark)})
+		// A disabled rule neither ticks nor writes state. The drain below still
+		// runs, so alerts produced for the rules after it are not held back.
+		if r.enabled {
+			raw, derived, notes := rs.tickRule(r, st)
+			st.Rules[r.name] = raw
+			out.Notes = append(out.Notes, notes...)
+			// Produced now, so the rules after i see them before they tick.
+			for _, d := range derived {
+				waiting = append(waiting, pending{start: i + 1, a: decodeDerived(d, st.Watermark)})
+			}
 		}
 		// Drain what is aimed at rule i+1 or earlier. offerFrom appends alerts
 		// aimed further on, which stay for the rules that have not ticked yet.
@@ -92,14 +96,20 @@ func (rs *Rules) offerAll(st *State, queue []pending) Out {
 }
 
 // offerFrom runs a through the rules from p.start on. A derived alert is queued
-// at the rule after the one that produced it.
+// at the rule after the one that produced it. A disabled rule is passed over:
+// it neither matches, nor counts, nor absorbs, nor writes state.
 func (rs *Rules) offerFrom(st *State, p pending, queue *[]pending, out Out) Out {
 	absorbed := false
 	var droppedBy []string
 	for i := p.start; i < len(rs.rules); i++ {
 		r := &rs.rules[i]
+		if !r.enabled {
+			continue
+		}
 		raw, matched, derived, notes := rs.offerRule(r, st.Rules[r.name], p.a, st.Watermark)
-		st.Rules[r.name] = raw
+		if len(raw) > 0 {
+			st.Rules[r.name] = raw
+		}
 		out.Notes = append(out.Notes, notes...)
 		if matched && r.drop {
 			absorbed = true

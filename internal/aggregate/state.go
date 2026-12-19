@@ -24,7 +24,11 @@ const (
 )
 
 // Prepare runs once at the start of a round: it drops state for rules that are
-// gone, and resets a rule whose definition changed or whose state will not decode.
+// gone, disabled, or no longer the same rule, and resets a rule whose
+// definition changed or whose state will not decode. Comparison is by the
+// unique name plus the full content: a renamed rule is a gone rule plus a new
+// one, and enabling a rule after it was disabled starts it from zero, because
+// the disabled stretch carried no state.
 func (rs *Rules) Prepare(st *State) []string {
 	if st.Rules == nil {
 		st.Rules = map[string]json.RawMessage{}
@@ -40,6 +44,11 @@ func (rs *Rules) Prepare(st *State) []string {
 			delete(st.Rules, name)
 			continue
 		}
+		if !r.enabled {
+			delete(st.Rules, name)
+			notes = append(notes, r.name+": disabled, state reset")
+			continue
+		}
 		note, drop := stateUnusable(r, raw)
 		if drop {
 			delete(st.Rules, name)
@@ -50,7 +59,11 @@ func (rs *Rules) Prepare(st *State) []string {
 }
 
 // stateUnusable reports whether raw cannot be kept for r, and the note to log.
+// An empty raw is no state at all, not broken state.
 func stateUnusable(r *rule, raw json.RawMessage) (string, bool) {
+	if len(raw) == 0 {
+		return "", false
+	}
 	switch r.typ {
 	case "window_count":
 		var ts tallyState

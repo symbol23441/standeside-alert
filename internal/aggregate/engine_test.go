@@ -10,6 +10,20 @@ func countRule(name, when string, threshold int) string {
 	return countRuleWindow(name, when, "5m", threshold)
 }
 
+// countRuleKeep is a count rule that lets the original alert through, so a
+// chain test can watch the derived alerts reach the caller.
+func countRuleKeep(name, when string, threshold int) string {
+	b, _ := json.Marshal(struct {
+		Type      string `json:"type"`
+		Name      string `json:"name"`
+		When      string `json:"when"`
+		Window    string `json:"window"`
+		Threshold int    `json:"threshold"`
+		Original  string `json:"original"`
+	}{"window_burst", name, when, "5m", threshold, "keep"})
+	return string(b)
+}
+
 func countRuleWindow(name, when, window string, threshold int) string {
 	b, _ := json.Marshal(struct {
 		Type      string `json:"type"`
@@ -114,7 +128,9 @@ func TestChainFeedsLaterRulesOnly(t *testing.T) {
 	// a's window is 1m, so the burst 3m later finds it empty and fires again while
 	// b's 5m window still holds the first derived alert. No tick is needed, which
 	// matters: a tick advances the watermark and would expire b's count.
-	rules := `[` + countRuleWindow("a", `kind="x"`, "1m", 2) + `,` + countRule("b", `window_burst.rule="a"`, 2) + `]`
+	// b keeps originals so the chain below is visible in out.Derived; a derived
+	// alert matching a drop rule is absorbed and never reaches the caller.
+	rules := `[` + countRuleWindow("a", `kind="x"`, "1m", 2) + `,` + countRuleKeep("b", `window_burst.rule="a"`, 2) + `]`
 	rs, err := check([]byte(rules))
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +169,7 @@ func TestChainFeedsLaterRulesOnly(t *testing.T) {
 		t.Fatalf("second of second round: by=%v derived=%d\na=%s\nb=%s", again.DerivedBy, len(again.Derived), mustJSON(ba), mustJSON(bb))
 	}
 
-	swapped := `[` + countRule("b", `window_burst.rule="a"`, 2) + `,` + countRuleWindow("a", `kind="x"`, "1m", 2) + `]`
+	swapped := `[` + countRuleKeep("b", `window_burst.rule="a"`, 2) + `,` + countRuleWindow("a", `kind="x"`, "1m", 2) + `]`
 	rs, err = check([]byte(swapped))
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +208,8 @@ func kindOf(t *testing.T, line string) string {
 }
 
 func TestChainDropAbsorbsDerived(t *testing.T) {
-	a := countRuleWindow("a", `kind="x"`, "1m", 2)
+	// a keeps its originals and only its derived alerts match b, which drops.
+	a := `{"type":"window_burst","name":"a","when":"kind=\"x\"","threshold":2,"window":"1m","original":"keep"}`
 	b := `{"type":"window_burst","name":"b","when":"window_burst.rule=\"a\"","threshold":2,"window":"5m","original":"drop"}`
 	rs, err := check([]byte("[" + a + "," + b + "]"))
 	if err != nil {

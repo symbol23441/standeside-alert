@@ -352,7 +352,7 @@ func TestPairCaps(t *testing.T) {
 
 func TestPairThenCount(t *testing.T) {
 	pair := pairRule
-	count := `{"type":"window_burst","name":"ws_down_many","when":"pair.rule=\"ws_down\"","window":"5m","threshold":3}`
+	count := `{"type":"window_burst","name":"ws_down_many","when":"pair.rule=\"ws_down\"","window":"5m","threshold":3,"original":"keep"}`
 	rs, err := check([]byte("[" + pair + "," + count + "]"))
 	if err != nil {
 		t.Fatal(err)

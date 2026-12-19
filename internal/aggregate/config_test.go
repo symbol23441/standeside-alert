@@ -25,10 +25,13 @@ func TestCheckDefaults(t *testing.T) {
 	if r.typ != "window_burst" || r.name != "a" {
 		t.Fatalf("rule = %s %q", r.typ, r.name)
 	}
+	if !r.enabled {
+		t.Fatal("enabled = false, want the default true")
+	}
 	if r.window != 5*time.Minute || r.windowStr != "5m" {
 		t.Fatalf("window = %s %q, want 5m", r.window, r.windowStr)
 	}
-	if r.threshold != 3 || r.everyAlert || r.drop {
+	if r.threshold != 3 || r.everyAlert || !r.drop {
 		t.Fatalf("threshold=%d everyAlert=%v drop=%v", r.threshold, r.everyAlert, r.drop)
 	}
 	if r.when.Match(map[string]any{"kind": "x"}) != true {
@@ -46,8 +49,16 @@ func TestCheckDefaults(t *testing.T) {
 	if p.repeatEvery != 10*time.Minute || p.maxWait != 24*time.Hour {
 		t.Fatalf("repeatEvery=%s maxWait=%s", p.repeatEvery, p.maxWait)
 	}
-	if p.key != "" || p.keyRe != nil || p.drop {
-		t.Fatalf("key=%q keyRe=%v drop=%v", p.key, p.keyRe, p.drop)
+	if p.key != "" || p.keyRe != nil || !p.drop || !p.enabled {
+		t.Fatalf("key=%q keyRe=%v drop=%v enabled=%v", p.key, p.keyRe, p.drop, p.enabled)
+	}
+
+	rs, err = loadBytes([]byte(`[{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","enabled":false}]`))
+	if err != nil {
+		t.Fatalf("enabled false: %v", err)
+	}
+	if rs.rules[0].enabled {
+		t.Fatal("enabled = true, want false")
 	}
 
 	rs, err = loadBytes([]byte(`[{"type":"window_burst","name":"a","every_alert":true}]`))
@@ -89,6 +100,8 @@ func TestCheckErrors(t *testing.T) {
 		{"window negative", `[{"type":"window_burst","name":"a","window":"-1m"}]`, "window", "rule 1 (a): "},
 		{"threshold zero", `[{"type":"window_burst","name":"a","threshold":0}]`, "threshold", "rule 1 (a): "},
 		{"original hide", `[{"type":"window_burst","name":"a","original":"hide"}]`, "original", "rule 1 (a): "},
+		{"enabled words", `[{"type":"window_burst","name":"a","enabled":"yes"}]`, "enabled", "rule 1 (a): "},
+		{"enabled zero", `[{"type":"window_burst","name":"a","enabled":1}]`, "enabled", "rule 1 (a): "},
 		{"pair no open", `[{"type":"pair","name":"p","close":"kind=\"c\""}]`, "open", "rule 1 (p): "},
 		{"pair no close", `[{"type":"pair","name":"p","open":"kind=\"o\""}]`, "close", "rule 1 (p): "},
 		{"bad regex", `[{"type":"pair","name":"p","open":"kind=\"o\"","close":"kind=\"c\"","key":"conn","key_regex":"("}]`, "key_regex", "rule 1 (p): "},

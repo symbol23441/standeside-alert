@@ -21,7 +21,7 @@ func tallyRules(t *testing.T, extra string) *Rules {
 }
 
 func TestWindowCountReportsAtPeriodEnd(t *testing.T) {
-	rs := tallyRules(t, `"every":"1h","by":["host"]`)
+	rs := tallyRules(t, `"every":"1h","by":["host"],"original":"keep"`)
 	st := &State{}
 	for _, ts := range []string{"05:10:00", "05:20:00", "05:59:59"} {
 		out := rs.Offer(st, ev("f", "2026-12-04T"+ts+"Z", "host", "a"), at("05:59:59"))
@@ -143,7 +143,7 @@ func TestWindowCountAlignsInLocation(t *testing.T) {
 
 func TestWindowCountDropAndChain(t *testing.T) {
 	rules := `[{"type":"window_count","name":"hourly","when":"kind=\"f\"","original":"drop"},` +
-		`{"type":"window_burst","name":"many","when":"window_count.rule=\"hourly\"","threshold":1}]`
+		`{"type":"window_burst","name":"many","when":"window_count.rule=\"hourly\"","threshold":1,"original":"keep"}]`
 	rs, err := check([]byte(rules))
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestWindowCountCaps(t *testing.T) {
 
 func TestWindowCountConfig(t *testing.T) {
 	for _, bad := range []string{
-		`"every":"30s"`, `"every":"x"`, `"threshold":0`, `"window":"5m"`, `"every_alert":true`,
+		`"every":"30s"`, `"every":"x"`, `"threshold":0`, `"window":"5m"`, `"every_alert":true`, `"enabled":"yes"`,
 	} {
 		if _, err := check([]byte(`[{"type":"window_count","name":"a",` + bad + `}]`)); err == nil {
 			t.Fatalf("%s accepted", bad)
@@ -184,8 +184,8 @@ func TestWindowCountConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := rs.rules[0]; r.every != time.Hour || r.threshold != 1 || r.drop {
-		t.Fatalf("defaults every=%v threshold=%d drop=%v", r.every, r.threshold, r.drop)
+	if r := rs.rules[0]; r.every != time.Hour || r.threshold != 1 || !r.drop || !r.enabled {
+		t.Fatalf("defaults every=%v threshold=%d drop=%v enabled=%v", r.every, r.threshold, r.drop, r.enabled)
 	}
 	if _, err := check([]byte(`[{"type":"window_burst","name":"a","every":"1h"}]`)); err == nil {
 		t.Fatal("window_burst accepted every")
