@@ -205,27 +205,43 @@
   .bubble { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 13px; }
   .bubble.none { color: var(--muted); font-style: italic; font-family: inherit; }
 
-  /* aggregates */
+  /* aggregates: list + the new/edit dialog */
   #aggs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   .agg { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 9px; padding: 12px; }
   .agg.pair { border-left-color: var(--ok); }
   .agg.window_count { border-left-color: var(--warn); }
-  .agg .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
-  .agg .top input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; width: 220px; }
+  .agg.off { opacity: .72; }
+  .agg .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .agg .top .sp { flex: 1; }
-  .agg .what { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-  .agg .fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; }
-  @media (max-width: 720px) { .agg .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .agg .f { min-width: 0; }
-  .agg .f.w2 { grid-column: span 2; }
-  .agg .f.w4 { grid-column: 1 / -1; }
-  .agg .f label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  .agg .f input[type=text] { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
-  .agg .f .check { display: flex; align-items: center; gap: 6px; height: 32px; font-size: 13px; }
-  .agg .f .seg button { padding: 5px 12px; }
+  .agg .top .name { font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .agg .sum { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
   #agg-alerts { min-height: 120px; }
   #agg-out { margin-top: 12px; display: none; }
   #agg-out.on { display: block; }
+  #agg-dialog { width: min(880px, calc(100vw - 32px)); }
+  dialog .ft .sp { flex: 1; }
+  .ad-grid { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 720px) { .ad-grid { grid-template-columns: 1fr; } }
+  .kinds { display: grid; gap: 8px; align-content: start; }
+  .kinds .klabel { font-size: 12px; color: var(--muted); }
+  .kinds button { display: block; width: 100%; text-align: left; padding: 8px 12px; }
+  .kinds button small { display: block; font-size: 11.5px; color: var(--muted); }
+  .kinds button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .kinds button.on small { color: var(--accent); }
+  .ad-form { display: grid; gap: 12px; min-width: 0; }
+  .ad-form .f { min-width: 0; }
+  .ad-form .f label { display: flex; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .ad-form .f input[type=text] { width: 100%; }
+  .ad-form input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .ad-form .duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .ad-form .f .in { display: flex; align-items: center; gap: 6px; }
+  .ad-form .f .in input { flex: 1; min-width: 0; }
+  .ad-form .f .unit { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .ad-form .check { display: flex; align-items: center; gap: 6px; min-height: 30px; font-size: 13px; }
+  #agg-dialog details.adv > summary { padding: 2px 0; }
+  #agg-dialog details.adv .bd { padding: 8px 0 0; display: grid; gap: 12px; }
+  .ad-sum { border: 1px dashed var(--line-strong); border-radius: 9px; background: var(--bg); padding: 10px 12px; font-size: 13px; }
+  .ad-sum .lab { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 
   /* basic settings */
   .set { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 6px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -319,6 +335,12 @@
   <div class="bd" id="gd-body"></div>
 </dialog>
 
+<dialog id="agg-dialog">
+  <div class="hd"><h2 id="ad-title"></h2><span class="sp"></span><button type="button" class="icon" id="ad-close" title="关闭">✕</button></div>
+  <div class="bd" id="ad-body"></div>
+  <div class="ft"><span class="err" id="ad-err"></span><span class="sp"></span><button type="button" id="ad-cancel">取消</button><button type="button" class="primary" id="ad-save">保存</button></div>
+</dialog>
+
 <div class="page" id="page-rules">
 <main>
   <section class="card">
@@ -386,20 +408,15 @@
 
 <div class="page" id="page-aggregate"><div class="col">
   <section class="card" id="agg-card">
-    <div class="hd"><h2>聚合规则</h2><span class="hint">在分发规则之前执行；按顺序，一条的产出只交给后面的规则</span><span class="sp"></span><span class="dirty" id="agg-dirty">● 未保存</span></div>
+    <div class="hd"><h2>聚合规则</h2><span class="hint">在分发规则之前执行；按顺序，一条的产出只交给后面的规则</span><span class="sp"></span>
+      <button id="agg-add" type="button" class="primary">＋ 新建聚合规则</button></div>
     <div class="bd">
       <ul id="aggs"></ul>
-      <div class="foot">
-        <button id="agg-add" type="button">＋ 新建聚合规则</button>
-        <span class="sp"></span>
-        <button id="agg-reload" type="button">撤销修改</button>
-        <button id="agg-save" type="button" class="primary">保存聚合规则</button>
-      </div>
-      <div class="tail">产出的告警 <code>kind</code> 固定为 <code>agg_&lt;类型&gt;_alert</code>，原告警在 <code>original</code> 里；后面的规则用 <code>pair.rule="规则名"</code> 这样的条件接着处理。时长写成 <code>5s</code>、<code>5m</code>、<code>1h</code>、<code>24h</code>。</div>
+      <div class="tail">每条改动保存一次即生效：新增和编辑在弹窗里保存，启停、排序、删除随手保存。产出的告警 <code>kind</code> 固定为 <code>agg_&lt;类型&gt;_alert</code>，原告警在 <code>original</code> 里；后面的规则用 <code>pair.rule="规则名"</code> 这样的条件接着处理。时长写成 <code>5s</code>、<code>5m</code>、<code>1h</code>、<code>24h</code>。</div>
     </div>
   </section>
   <section class="card" id="agg-test-card">
-    <div class="hd"><h2>测试</h2><span class="hint">按上面编辑中的规则计算，不用先保存；不发送，也不影响线上状态</span></div>
+    <div class="hd"><h2>模拟测试</h2><span class="hint">按当前列表里的规则计算，不用先保存；不发送，也不影响线上状态</span></div>
     <div class="bd">
       <textarea id="agg-alerts" class="code" spellcheck="false" placeholder='贴一段告警，每行一条 JSON，例如&#10;{"ts":"2026-12-04T05:38:46Z","kind":"rest_request_failed","host":"dc02"}&#10;{"ts":"2026-12-04T05:39:46Z","kind":"rest_request_failed","host":"dc02"}'></textarea>
       <div class="pv-actions">
@@ -1421,53 +1438,295 @@ $("alert").onkeydown = function (e) { if ((e.metaKey || e.ctrlKey) && e.key === 
 
 // ---------------------------------------------------------------- aggregates
 //
-// Kept inline on the page on purpose: the dialog editor for the three types
-// is a later step and builds on this list and the shared condition editor.
+// The list is the truth: dialog save, enable toggle, sort and delete each PUT
+// the whole set once, so one save takes effect. New and edit open a dialog —
+// type on the left, that type's own form on the right, the shared condition
+// editor, and a live Chinese summary of what the form would save. Advanced
+// settings start collapsed. The engine fires a burst rule on the alert that
+// reaches its threshold, so the form asks "more than N alerts" and stores
+// N+1; reading back shows N = threshold-1, which round-trips losslessly down
+// to threshold 1 ("more than 0" — the first alert fires).
 
-// Each field: [key, label, placeholder (the default), kind, description].
-// kind: text | short | list | int | bool | cond
 var AGG_TYPES = {
   window_burst: {
-    zh: "窗口内超限",
-    what: "同类告警在一个时间窗口内达到一定条数才报一条，例如 5 分钟内失败 3 次。",
-    fields: [
-      ["when", "匹配条件", 'kind="rest_request_failed"', "cond", "哪些告警计入；留空表示所有告警"],
-      ["by", "分组字段", "host, origin", "list", "每个分组各自计数，多个用逗号隔开；留空表示全部算一组"],
-      ["window", "时间窗口", "5m", "short", "任意这么长的时间内"],
-      ["threshold", "条数阈值", "3", "int", "窗口内达到这么多条就报"],
-      ["every_alert", "超限后每条都告警", "false", "bool", ""]
-    ]
+    zh: "窗口超限",
+    brief: "短时间内同类告警太多才报一条",
   },
   window_count: {
-    zh: "定期计数",
-    what: "每隔一段时间报一条“这段时间发生了多少次”；一次都没发生就不报。时段按整点对齐。",
-    fields: [
-      ["when", "匹配条件", 'kind="rest_request_failed"', "cond", "哪些告警计入；留空表示所有告警"],
-      ["by", "分组字段", "host", "list", "每个分组各发一条，多个用逗号隔开；留空表示全部算一组"],
-      ["every", "汇报间隔", "1h", "short", "每隔这么久报一次，按整点对齐；最短 1m，24h 是每天零点"],
-      ["threshold", "最少条数", "1", "int", "这段时间不到这么多条就不报"]
-    ]
+    zh: "周期统计",
+    brief: "每隔一段时间汇报发生了多少次",
   },
   pair: {
-    zh: "配对",
-    what: "一条“开始”在时限内没等到同一个键的“结束”才报，例如断连后 5 秒没有重连。",
-    fields: [
-      ["open", "开始条件", 'kind="ws_closed"', "cond", "必填。匹配“开始”告警，例如断连"],
-      ["close", "结束条件", 'kind="ws_reconnected"', "cond", "必填。匹配“结束”告警，例如重连"],
-      ["key", "配对字段", "conn", "short", "用哪个字段区分是哪一个断了；留空表示整条规则只跟踪一件事"],
-      ["key_regex", "截取正则", "^(.*)#\\d+$", "short", "从配对字段的值里取第一个括号的部分作为键；留空表示用整个值"],
-      ["within", "等待时限", "1m", "short", "“开始”后这么久没等到“结束”就报"],
-      ["repeat", "提醒间隔", "10m", "short", "报过之后每隔这么久再提醒；填 0 表示只报一次"],
-      ["max_wait", "最长跟踪", "24h", "short", "报过之后最多再跟踪这么久，然后放弃这条记录"]
-    ]
+    zh: "超时未恢复",
+    brief: "开始之后没等到结束就报",
   }
 };
-var AGG_COMMON = ["type", "name", "original", "emit_fields"];
 var aggList = [];
-var savedAggs = "[]";
 
-function aggJSON() { return JSON.stringify(aggList); }
-function markAggDirty() { $("agg-dirty").className = "dirty" + (aggJSON() !== savedAggs ? " on" : ""); }
+// aggListFrom accepts the GET payloads two ways: /api/config and
+// /api/aggregates embed aggregates.json as a real JSON array (RawMessage),
+// and a plain string still parses. Anything else is an empty list, never a
+// silent reset of what is on disk.
+function aggListFrom(raw) {
+  var v = raw;
+  if (typeof v === "string") {
+    try { v = JSON.parse(v || "[]"); } catch (e) { return []; }
+  }
+  return Array.isArray(v) ? v : [];
+}
+
+// ---- durations: the Go engine's syntax, shown back in Chinese
+
+var DUR_UNITS = { ns: 0.000001, us: 0.001, "µs": 0.001, ms: 1, s: 1000, m: 60000, h: 3600000 };
+var DUR_RE = /^(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$/;
+
+function durMs(s) {
+  var text = String(s == null ? "" : s).trim();
+  if (!DUR_RE.test(text)) { return NaN; }
+  var total = 0, m, re = /(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)/g;
+  while ((m = re.exec(text))) { total += Number(m[1]) * DUR_UNITS[m[2]]; }
+  return total;
+}
+
+function fmtDur(s) {
+  var ms = durMs(s);
+  if (!isFinite(ms) || ms <= 0) { return String(s == null ? "" : s); }
+  var out = [];
+  var h = Math.floor(ms / 3600000);
+  var m = Math.floor((ms % 3600000) / 60000);
+  var sec = Math.round(((ms % 60000) / 1000) * 10) / 10;
+  if (h) { out.push(h + " 小时"); }
+  if (m) { out.push(m + " 分钟"); }
+  if (sec) { out.push(sec + " 秒"); }
+  if (!out.length) { out.push(ms + " 毫秒"); }
+  return out.join(" ");
+}
+
+// nFromThreshold turns a saved threshold into the "more than N" the form
+// shows; thresholdFromN turns it back. Values the engine would reject come
+// back unchanged, so a hand-edited file still shows what is on disk.
+function nFromThreshold(t) {
+  if (t == null || t === "") { return ""; }
+  var n = Number(t);
+  if (String(t).trim() !== "" && isFinite(n) && n >= 1) { return String(n - 1); }
+  return String(t);
+}
+function thresholdFromN(n) { return Number(n) + 1; }
+
+function byFields(rule) {
+  if (Array.isArray(rule.by)) { return rule.by; }
+  return rule.by ? [String(rule.by)] : [];
+}
+
+function condBrief(when) {
+  var s = String(when || "").trim();
+  return s ? "匹配 " + s + " 的告警" : "所有告警";
+}
+
+// aggSummary says what a rule does, in one line, from the same object the PUT
+// sends. The dialog's live summary and the list rows read this one function,
+// so what is described is always what would be saved.
+function aggSummary(rule) {
+  var parts = [];
+  var type = AGG_TYPES[rule.type] ? rule.type : "";
+  if (type === "window_burst") {
+    var n = nFromThreshold(rule.threshold == null ? 3 : rule.threshold);
+    var count = Number(n);
+    var whole = isFinite(count) && /^\d+$/.test(n);
+    var line = fmtDur(rule.window || "5m") + "内" + condBrief(rule.when) +
+      (whole ? "超过 " + count + " 次（第 " + (count + 1) + " 条）时发一条" : "次数达到阈值（threshold " + n + "）时发一条");
+    var by = byFields(rule);
+    if (by.length) { line += "，按 " + by.join("、") + " 分别计数"; }
+    parts.push(line);
+    if (rule.every_alert) { parts.push("超限期间每条都再报"); }
+  } else if (type === "window_count") {
+    var t = rule.threshold == null ? 1 : rule.threshold;
+    var line = "每 " + fmtDur(rule.every || "1h") + "汇总一次" + condBrief(rule.when) +
+      "，这段时间达到 " + t + " 条才发，不到就不发";
+    var by = byFields(rule);
+    if (by.length) { line += "，按 " + by.join("、") + " 分别统计"; }
+    parts.push(line);
+  } else {
+    var line = condBrief(rule.open) + "开始等待" +
+      (rule.key ? "（按 " + rule.key + " 配对）" : "") +
+      "；" + (rule.key ? "同一 " + rule.key + " 的记录" : "这条记录") +
+      "在 " + fmtDur(rule.within || "1m") + "内没有等到" + condBrief(rule.close) + "，就发一条";
+    var repeat = rule.repeat == null ? "10m" : String(rule.repeat);
+    line += repeat === "0" ? "；只报这一次" : "；之后每 " + fmtDur(repeat) + "提醒一次";
+    line += "，最多跟踪 " + fmtDur(rule.max_wait || "24h");
+    parts.push(line);
+  }
+  parts.push(rule.original === "keep" ? "原告警照常发送" : "原告警被拦截，只发聚合结果");
+  return parts.join("；") + "。";
+}
+
+// ---- the dialog model
+//
+// draftFromRule and draftRule are the two halves of the round trip: a saved
+// rule goes into the form and the form comes back as the rule to save. Empty
+// inputs mean the engine's default — the key is left out, so files stay
+// clean and defaults can change. Type fields always start from aggDefaults,
+// so switching type leaves nothing behind from the other type.
+
+function aggDefaults(type) {
+  if (type === "window_count") { return { when: "", by: "", every: "", threshold: "" }; }
+  if (type === "pair") { return { open: "", close: "", key: "", key_regex: "", within: "", repeat: "", max_wait: "" }; }
+  return { when: "", by: "", window: "", n: "", every_alert: false };
+}
+
+function draftFromRule(rule, isNew) {
+  var type = AGG_TYPES[rule.type] ? rule.type : "window_burst";
+  var d = {
+    isNew: !!isNew, base: -1, type: type,
+    name: rule.name || "", enabled: rule.enabled !== false, keep: rule.original === "keep",
+    emit: rule.emit_fields ? JSON.stringify(rule.emit_fields) : "",
+    f: aggDefaults(type)
+  };
+  var f = d.f;
+  if (type === "window_burst") {
+    f.when = String(rule.when || "");
+    f.by = Array.isArray(rule.by) ? rule.by.join(", ") : String(rule.by || "");
+    f.window = rule.window == null ? "" : String(rule.window);
+    f.n = nFromThreshold(rule.threshold);
+    f.every_alert = rule.every_alert === true;
+  } else if (type === "window_count") {
+    f.when = String(rule.when || "");
+    f.by = Array.isArray(rule.by) ? rule.by.join(", ") : String(rule.by || "");
+    f.every = rule.every == null ? "" : String(rule.every);
+    f.threshold = rule.threshold == null ? "" : String(rule.threshold);
+  } else {
+    f.open = String(rule.open || "");
+    f.close = String(rule.close || "");
+    f.key = String(rule.key || "");
+    f.key_regex = String(rule.key_regex || "");
+    f.within = rule.within == null ? "" : String(rule.within);
+    f.repeat = rule.repeat == null ? "" : String(rule.repeat);
+    f.max_wait = rule.max_wait == null ? "" : String(rule.max_wait);
+  }
+  return d;
+}
+
+function draftRule(d) {
+  var rule = { type: d.type, name: d.name.trim() };
+  if (!d.enabled) { rule.enabled = false; }
+  if (d.keep) { rule.original = "keep"; }
+  var emit = String(d.emit || "").trim();
+  if (emit !== "") {
+    try { rule.emit_fields = JSON.parse(emit); } catch (e) { /* validation reports it */ }
+  }
+  var f = d.f;
+  function txt(key, v) { v = String(v || "").trim(); if (v !== "") { rule[key] = v; } }
+  function num(key, v) { v = String(v || "").trim(); if (/^\d+$/.test(v)) { rule[key] = Number(v); } }
+  function list(key, v) {
+    var xs = String(v || "").split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+    if (xs.length) { rule[key] = xs; }
+  }
+  if (d.type === "window_burst") {
+    txt("when", f.when);
+    list("by", f.by);
+    txt("window", f.window);
+    var n = String(f.n || "").trim();
+    if (n !== "") { rule.threshold = thresholdFromN(n); }
+    if (f.every_alert) { rule.every_alert = true; }
+  } else if (d.type === "window_count") {
+    txt("when", f.when);
+    list("by", f.by);
+    txt("every", f.every);
+    num("threshold", f.threshold);
+  } else {
+    txt("open", f.open);
+    txt("close", f.close);
+    txt("key", f.key);
+    txt("key_regex", f.key_regex);
+    txt("within", f.within);
+    txt("repeat", f.repeat);
+    txt("max_wait", f.max_wait);
+  }
+  return rule;
+}
+
+// aggDraftError is the first thing the engine's checker would reject, or ""
+// when the draft would save. The server runs the same checks; this one only
+// puts the message next to the form instead of in a 400 toast.
+function aggDraftError(d, list) {
+  var name = d.name.trim();
+  if (!name) { return "先给规则起个名字，如 rest_burst"; }
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) { return "规则名只能用字母、数字、_ 和 -，如 rest_burst"; }
+  for (var i = 0; i < list.length; i++) {
+    if (i !== d.base && list[i].name === name) { return "规则名 " + name + " 已被第 " + (i + 1) + " 条使用，换个名字"; }
+  }
+  function badDur(label, v, minMs) {
+    var s = String(v || "").trim();
+    if (s === "") { return ""; }
+    var ms = durMs(s);
+    if (!isFinite(ms)) { return label + "要写成 5m、1h 这样的时长"; }
+    if (minMs && ms < minMs) { return label + "最短 1m"; }
+    return "";
+  }
+  var f = d.f, err;
+  if (d.type === "window_burst") {
+    var n = String(f.n || "").trim();
+    if (n !== "" && !/^\d+$/.test(n)) { return "超过次数要是一个非负整数，如 3（第 4 条触发）"; }
+    err = badDur("时间窗口", f.window); if (err) { return err; }
+  } else if (d.type === "window_count") {
+    err = badDur("统计周期", f.every, 60000); if (err) { return err; }
+    var t = String(f.threshold || "").trim();
+    if (t !== "" && (!/^\d+$/.test(t) || Number(t) < 1)) { return "最少条数要是一个至少为 1 的整数"; }
+  } else {
+    if (!String(f.open).trim()) { return "先填开始条件，如 kind=\"ws_closed\""; }
+    if (!String(f.close).trim()) { return "再填结束条件，如 kind=\"ws_reconnected\""; }
+    var rex = String(f.key_regex || "").trim();
+    if (rex !== "") {
+      if (!String(f.key).trim()) { return "填了截取正则就要配关联字段"; }
+      if (!/\((?!\?)/.test(rex)) { return "截取正则要有一个括号分组，如 ^(.*)#\\d+$"; }
+      try { new RegExp(rex); } catch (e) { return "截取正则不是合法的正则表达式"; }
+    }
+    err = badDur("等待时限", f.within); if (err) { return err; }
+    var rp = String(f.repeat || "").trim();
+    if (rp !== "" && rp !== "0" && !isFinite(durMs(rp))) { return "提醒间隔写成 10m 这样的时长，填 0 表示只报一次"; }
+    err = badDur("最长跟踪", f.max_wait); if (err) { return err; }
+  }
+  var emit = String(d.emit || "").trim();
+  if (emit !== "") {
+    try {
+      var obj = JSON.parse(emit);
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) { return "附加字段要写成一个 JSON 对象"; }
+    } catch (e) { return "附加字段不是合法 JSON：" + e.message; }
+  }
+  return "";
+}
+
+// ---- the list
+
+function renderAggs() {
+  var box = $("aggs");
+  box.textContent = "";
+  if (aggList.length === 0) { box.appendChild(el("li", "empty", "还没有聚合规则：告警不经聚合，直接进入分发规则")); }
+  aggList.forEach(function (rule, i) {
+    var t = AGG_TYPES[rule.type];
+    var off = rule.enabled === false;
+    var li = el("li", "agg" + (t ? " " + rule.type : "") + (off ? " off" : ""));
+    var top = el("div", "top");
+    top.appendChild(el("span", "num", String(i + 1)));
+    top.appendChild(el("span", "badge" + (t ? "" : " warn"), t ? t.zh : String(rule.type || "没有类型")));
+    top.appendChild(el("span", "name", rule.name || "（没有名字）"));
+    if (off) { top.appendChild(el("span", "badge bad", "已停用")); }
+    top.appendChild(el("span", "sp"));
+    var up = btn("↑", "icon", function () { aggSwap(i, i - 1); }, "上移，自动保存");
+    up.disabled = i === 0;
+    var down = btn("↓", "icon", function () { aggSwap(i, i + 1); }, "下移，自动保存");
+    down.disabled = i === aggList.length - 1;
+    top.appendChild(up);
+    top.appendChild(down);
+    top.appendChild(btn("编辑", "", function () { openAgg(i, false); }));
+    top.appendChild(btn("复制", "", function () { openAgg(i, true); }, "复制一份，先进入编辑，保存时生成新规则"));
+    top.appendChild(btn(off ? "启用" : "停用", "", function () { toggleAgg(i); }));
+    top.appendChild(btn("删除", "danger", function () { removeAgg(i); }));
+    li.appendChild(top);
+    li.appendChild(el("div", "sum", aggSummary(rule)));
+    box.appendChild(li);
+  });
+}
 
 function loadAggs() {
   return api("/api/aggregates").then(function (r) {
@@ -1475,157 +1734,236 @@ function loadAggs() {
     return r.json().then(function (d) {
       setDigest(d.digest);
       noteReload(d.reload_error);
-      var arr = [];
-      try { arr = JSON.parse(d.aggregates || "[]"); } catch (e) { arr = []; }
-      if (!Array.isArray(arr)) { arr = []; }
-      aggList = arr;
-      savedAggs = aggJSON();
+      aggList = aggListFrom(d.aggregates);
       renderAggs();
     });
   });
 }
 
-// setAgg stores one field the way the file wants it; an empty input removes the key.
-function setAgg(rule, key, kind, raw) {
-  raw = raw.trim();
-  if (raw === "") { delete rule[key]; return; }
-  if (kind === "list") {
-    rule[key] = raw.split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x; });
-    if (rule[key].length === 0) { delete rule[key]; }
-  } else if (kind === "int") {
-    rule[key] = /^\d+$/.test(raw) ? Number(raw) : raw;
-  } else {
-    rule[key] = raw;
-  }
-}
-
-function renderAggs() {
-  var box = $("aggs");
-  box.textContent = "";
-  if (aggList.length === 0) { box.appendChild(el("li", "empty", "还没有聚合规则：告警不经聚合，直接进入分发规则")); }
-  aggList.forEach(function (rule, i) {
-    var t = AGG_TYPES[rule.type] || AGG_TYPES.window_burst;
-    var li = el("li", "agg " + rule.type);
-    var top = el("div", "top");
-    top.appendChild(el("span", "num", String(i + 1)));
-    var sel = el("select");
-    Object.keys(AGG_TYPES).forEach(function (k) {
-      var o = el("option", null, AGG_TYPES[k].zh);
-      o.value = k;
-      sel.appendChild(o);
+// One PUT per change; the digest guard turns a concurrent edit into a 409,
+// and failed() reloads the list so the user can look again.
+function saveAggs(done) {
+  return api("/api/aggregates", { method: "PUT", body: JSON.stringify({ base: digest, aggregates: aggList }) }).then(function (r) {
+    if (!r.ok) { return failed(r, loadAggs); }
+    return r.json().then(function (d) {
+      setDigest(d.digest);
+      renderAggs();
+      if (done) { done(); }
     });
-    sel.value = rule.type;
-    sel.onchange = function () {
-      var keep = AGG_COMMON.concat(AGG_TYPES[sel.value].fields.map(function (f) { return f[0]; }));
-      var old = AGG_TYPES[rule.type] ? AGG_TYPES[rule.type].fields : [];
-      // repeat is a switch in one type and a duration in another: it does not carry over.
-      old.forEach(function (f) { if (keep.indexOf(f[0]) < 0 || f[0] === "repeat") { delete rule[f[0]]; } });
-      rule.type = sel.value;
-      renderAggs(); markAggDirty();
-    };
-    top.appendChild(sel);
-    var name = el("input");
-    name.placeholder = "规则名（字母、数字、_、-）";
-    name.value = rule.name || "";
-    name.oninput = function () { rule.name = name.value.trim(); markAggDirty(); };
-    top.appendChild(name);
-    top.appendChild(el("span", "sp"));
-    top.appendChild(btn("↑", "icon", function () { aggSwap(i, i - 1); }, "上移"));
-    top.appendChild(btn("↓", "icon", function () { aggSwap(i, i + 1); }, "下移"));
-    top.appendChild(btn("复制", "icon", function () {
-      aggList.splice(i + 1, 0, JSON.parse(JSON.stringify(rule)));
-      renderAggs(); markAggDirty();
-    }, "复制这条规则，改个名字保存"));
-    top.appendChild(btn("删除", "danger", function () { aggList.splice(i, 1); renderAggs(); markAggDirty(); }));
-    li.appendChild(top);
-    li.appendChild(el("div", "what", t.what));
-
-    var fields = el("div", "fields");
-    function field(width, label, hint) {
-      var f = el("div", "f" + (width ? " " + width : ""));
-      var lab = el("label", null, label);
-      if (hint) { lab.appendChild(tip(hint)); }
-      f.appendChild(lab);
-      fields.appendChild(f);
-      return f;
-    }
-    t.fields.forEach(function (f) {
-      if (f[3] === "bool") {
-        var cbox = field("w2", "超限期间", "勾选：超限后每来一条告警就报一条。不勾选：报出后静默一个窗口，之后仍超限再报");
-        var wrap = el("label", "check");
-        var cb = el("input");
-        cb.type = "checkbox";
-        cb.checked = rule[f[0]] === true;
-        cb.onchange = function () { if (cb.checked) { rule[f[0]] = true; } else { delete rule[f[0]]; } markAggDirty(); };
-        wrap.appendChild(cb);
-        wrap.appendChild(document.createTextNode("超限后每条都告警"));
-        cbox.appendChild(wrap);
-        return;
-      }
-      if (f[3] === "cond") {
-        var cfield = field("w4", f[1], f[4]);
-        var ed = condEditor(rule[f[0]] || "", function (expr) {
-          if (expr === "") { delete rule[f[0]]; } else { rule[f[0]] = expr; }
-          markAggDirty();
-        });
-        cfield.appendChild(ed.node);
-        return;
-      }
-      var wide = f[3] === "text" || f[3] === "list";
-      var row = field(wide ? "w2" : "", f[1], f[4]);
-      var input = el("input");
-      input.type = "text";
-      input.placeholder = (wide ? "例如 " : "默认 ") + f[2];
-      var cur = rule[f[0]];
-      input.value = cur == null ? "" : (Array.isArray(cur) ? cur.join(", ") : String(cur));
-      input.oninput = function () { setAgg(rule, f[0], f[3], input.value); markAggDirty(); };
-      row.appendChild(input);
-    });
-
-    var orig = field("w2", "原告警", "照常发送：原告警和聚合结果都发。不再发送：被这条规则计入的原告警任何渠道都收不到，只发聚合结果");
-    var seg = el("div", "seg");
-    [["keep", "照常发送"], ["drop", "不再发送"]].forEach(function (o) {
-      var on = (rule.original || "keep") === o[0];
-      seg.appendChild(btn(o[1], on ? "on" : "", function () {
-        if (o[0] === "keep") { delete rule.original; } else { rule.original = "drop"; }
-        renderAggs(); markAggDirty();
-      }));
-    });
-    orig.appendChild(seg);
-
-    var emit = field("w2", "附加字段", "一个 JSON 对象，加到产出的告警上，给后面的规则和电话渠道匹配用；留空表示不加");
-    var ef = el("input");
-    ef.type = "text";
-    ef.placeholder = '例如 {"level":"critical"}';
-    ef.value = rule.emit_fields ? JSON.stringify(rule.emit_fields) : "";
-    ef.onchange = function () {
-      var raw = ef.value.trim();
-      if (raw === "") { delete rule.emit_fields; markAggDirty(); return; }
-      try { rule.emit_fields = JSON.parse(raw); markAggDirty(); }
-      catch (e) { toast("附加字段要写成一个 JSON 对象：" + e.message, true); }
-    };
-    emit.appendChild(ef);
-    li.appendChild(fields);
-    box.appendChild(li);
   });
 }
 
 function aggSwap(a, b) {
   if (b < 0 || b >= aggList.length) { return; }
   var t = aggList[a]; aggList[a] = aggList[b]; aggList[b] = t;
-  renderAggs(); markAggDirty();
+  saveAggs(); // 排序完成自动保存
 }
 
-function saveAggs() {
-  api("/api/aggregates", { method: "PUT", body: JSON.stringify({ base: digest, aggregates: aggList }) }).then(function (r) {
-    if (!r.ok) { return failed(r, loadAggs); }
-    return r.json().then(function (d) {
-      setDigest(d.digest);
-      savedAggs = aggJSON();
-      markAggDirty();
-      toast("聚合规则已保存，下一轮发送生效");
-    });
+function toggleAgg(i) {
+  var rule = aggList[i];
+  if (rule.enabled === false) { delete rule.enabled; } else { rule.enabled = false; }
+  var on = rule.enabled !== false;
+  saveAggs(function () {
+    toast((on ? "已启用 " : "已停用 ") + rule.name + (on ? "" : "；重新启用从零计数"));
   });
+}
+
+function removeAgg(i) {
+  var rule = aggList[i];
+  if (!confirm("删除聚合规则「" + rule.name + "」？它清掉自己的状态，原告警不再被它拦截。")) { return; }
+  aggList.splice(i, 1);
+  saveAggs(function () { toast("已删除 " + rule.name); });
+}
+
+// ---- the dialog
+
+var aggDraft = null; // {isNew, base, srcName, type, name, enabled, keep, emit, f}
+
+function uniqueAggName(base) {
+  var names = {};
+  aggList.forEach(function (r) { names[r.name] = true; });
+  if (!names[base]) { return base; }
+  var name = base + "-copy", n = 2;
+  while (names[name]) { name = base + "-copy" + (n++); }
+  return name;
+}
+
+function openAggDialog(d, title) {
+  aggDraft = d;
+  aggDraft.title = title;
+  renderAggDialog();
+  $("agg-dialog").showModal();
+}
+
+function openAggNew() {
+  openAggDialog(draftFromRule({ type: "window_burst" }, true), "新增聚合规则");
+}
+
+function openAgg(i, copy) {
+  var rule = aggList[i] || {};
+  var d = draftFromRule(rule, copy);
+  d.base = copy ? -1 : i;
+  d.srcName = rule.name || "";
+  if (copy) { d.name = uniqueAggName(d.srcName || "rule"); }
+  openAggDialog(d, copy ? "复制聚合规则：" + d.srcName : "编辑聚合规则：" + (d.srcName || "（没有名字）"));
+}
+
+function closeAggDialog() {
+  aggDraft = null;
+  $("agg-dialog").close();
+}
+
+function saveAggDraft() {
+  if (!aggDraft) { return; }
+  var err = aggDraftError(aggDraft, aggList);
+  if (err) { show($("ad-err"), err); return; }
+  var rule = draftRule(aggDraft);
+  var isNew = aggDraft.isNew;
+  if (isNew) { aggList.push(rule); } else { aggList[aggDraft.base] = rule; }
+  saveAggs(function () {
+    closeAggDialog();
+    toast((isNew ? "已添加 " : "已保存 ") + rule.name + "，下一轮发送生效");
+  });
+}
+
+function renderAggDialog() {
+  var d = aggDraft;
+  var body = $("ad-body");
+  body.textContent = "";
+  show($("ad-title"), d.title);
+  show($("ad-err"), "");
+
+  function emitSum() { show(sumText, aggSummary(draftRule(d))); }
+  function finput(get, set, ph) {
+    var input = el("input");
+    input.type = "text";
+    input.value = get();
+    input.placeholder = ph;
+    input.className = "mono";
+    input.oninput = function () { set(input.value); emitSum(); };
+    return input;
+  }
+  function field(label, hint, node) {
+    var f = el("div", "f");
+    var lab = el("label", null, label);
+    if (hint) { lab.appendChild(tip(hint)); }
+    f.appendChild(lab);
+    f.appendChild(node);
+    return f;
+  }
+  function numField(label, hint, get, set, ph, unit) {
+    var wrap = el("div", "in");
+    wrap.appendChild(finput(get, set, ph));
+    wrap.appendChild(el("span", "unit", unit));
+    return field(label, hint, wrap);
+  }
+  function condField(label, expr, set, hint) {
+    var f = el("div", "f");
+    var lab = el("label", null, label);
+    if (hint) { lab.appendChild(tip(hint)); }
+    f.appendChild(lab);
+    f.appendChild(condEditor(expr, function (v) { set(v); emitSum(); }).node);
+    return f;
+  }
+  function ckbox(text, on, set) {
+    var wrap = el("label", "check");
+    var c = el("input");
+    c.type = "checkbox";
+    c.checked = !!on;
+    c.onchange = function () { set(c.checked); emitSum(); };
+    wrap.appendChild(c);
+    wrap.appendChild(document.createTextNode(text));
+    return wrap;
+  }
+
+  var grid = el("div", "ad-grid");
+  var kinds = el("div", "kinds");
+  kinds.appendChild(el("div", "klabel", "类型"));
+  Object.keys(AGG_TYPES).forEach(function (k) {
+    var b = btn(AGG_TYPES[k].zh, d.type === k ? "on" : "", function () {
+      if (aggDraft.type === k) { return; }
+      aggDraft.type = k;
+      aggDraft.f = aggDefaults(k); // fresh fields: nothing carries across types
+      renderAggDialog();
+    });
+    b.appendChild(el("small", "", AGG_TYPES[k].brief));
+    kinds.appendChild(b);
+  });
+  grid.appendChild(kinds);
+
+  var form = el("div", "ad-form");
+  var top = el("div", "frm-top");
+  var nm = el("div", "nm");
+  nm.appendChild(el("span", "label", "规则名"));
+  var nameIn = el("input");
+  nameIn.value = d.name;
+  nameIn.placeholder = "如 rest_burst；字母、数字、_、-";
+  nameIn.oninput = function () { d.name = nameIn.value; emitSum(); };
+  nm.appendChild(nameIn);
+  top.appendChild(nm);
+  var ck = el("label", "ck");
+  var cbox = el("input");
+  cbox.type = "checkbox";
+  cbox.checked = d.enabled;
+  cbox.onchange = function () { d.enabled = cbox.checked; emitSum(); };
+  ck.appendChild(cbox);
+  ck.appendChild(document.createTextNode("启用"));
+  top.appendChild(ck);
+  form.appendChild(top);
+
+  var f = d.f;
+  if (d.type === "window_burst") {
+    form.appendChild(condField("匹配条件", f.when, function (v) { f.when = v; }, "哪些告警计入；留空表示所有告警"));
+    var duo = el("div", "duo");
+    duo.appendChild(field("时间窗口", "任意这么长的时间内，写成 5m、1h 这样的时长；留空用默认 5 分钟", finput(function () { return f.window; }, function (v) { f.window = v; }, "5m")));
+    duo.appendChild(numField("超过次数", "窗口内超过这么多次就报，也就是第 N+1 条触发；留空用默认 2（第 3 条触发）", function () { return f.n; }, function (v) { f.n = v; }, "2", "次"));
+    form.appendChild(duo);
+    form.appendChild(field("超限之后", "勾选：超限后每来一条就报一条。不勾选：报出后静默一个窗口，之后仍超限再报", ckbox("超限后每条都告警", f.every_alert, function (v) { f.every_alert = v; })));
+  } else if (d.type === "window_count") {
+    form.appendChild(condField("匹配条件", f.when, function (v) { f.when = v; }, "哪些告警计入；留空表示所有告警"));
+    var duo = el("div", "duo");
+    duo.appendChild(field("统计周期", "每隔这么久汇总一次，按整点对齐；最短 1m，24h 是每天零点；留空用默认 1 小时", finput(function () { return f.every; }, function (v) { f.every = v; }, "1h")));
+    duo.appendChild(numField("最少条数", "这段时间达到这么多条才发，少了不发；留空用默认 1", function () { return f.threshold; }, function (v) { f.threshold = v; }, "1", "条"));
+    form.appendChild(duo);
+  } else {
+    form.appendChild(condField("开始条件", f.open, function (v) { f.open = v; }, "匹配「开始」告警，例如断连"));
+    form.appendChild(condField("结束条件", f.close, function (v) { f.close = v; }, "匹配「结束」告警，例如重连"));
+    var duo = el("div", "duo");
+    duo.appendChild(field("关联字段", "用哪个字段区分是哪一条；留空表示整条规则只跟踪一件事", finput(function () { return f.key; }, function (v) { f.key = v; }, "conn")));
+    duo.appendChild(field("超时时间", "「开始」后这么久没等到「结束」就报；留空用默认 1 分钟", finput(function () { return f.within; }, function (v) { f.within = v; }, "1m")));
+    form.appendChild(duo);
+  }
+
+  var adv = el("details", "adv");
+  var advSum = el("summary");
+  advSum.appendChild(document.createTextNode("高级设置"));
+  advSum.appendChild(el("span", "hint", "分组、附加字段、原始告警"));
+  adv.appendChild(advSum);
+  var advbd = el("div", "bd");
+  if (d.type !== "pair") {
+    advbd.appendChild(field("分组字段", "每个分组各自计数，多个用逗号隔开；留空表示全部算一组", finput(function () { return f.by; }, function (v) { f.by = v; }, "host, origin")));
+  } else {
+    advbd.appendChild(field("截取正则", "从关联字段的值里取第一个括号的部分作为键，如 ^(.*)#\\d+$；留空表示用整个值，要配关联字段一起填", finput(function () { return f.key_regex; }, function (v) { f.key_regex = v; }, "^(.*)#\\d+$")));
+    advbd.appendChild(field("提醒间隔", "报过之后每隔这么久再提醒；填 0 表示只报一次；留空用默认 10 分钟", finput(function () { return f.repeat; }, function (v) { f.repeat = v; }, "10m")));
+    advbd.appendChild(field("最长跟踪", "报过之后最多再跟踪这么久，然后放弃这条记录；留空用默认 24 小时", finput(function () { return f.max_wait; }, function (v) { f.max_wait = v; }, "24h")));
+  }
+  advbd.appendChild(field("附加字段", "一个 JSON 对象，加到产出的告警上，给后面的规则和电话渠道匹配用；留空表示不加", finput(function () { return d.emit; }, function (v) { d.emit = v; }, '{"level":"critical"}')));
+  advbd.appendChild(field("原始告警", "勾选：原告警和聚合结果都发。不勾选（默认拦截）：被计入的原告警不再发往渠道，原始记录仍在告警文件里", ckbox("同时发送原始告警", d.keep, function (v) { d.keep = v; })));
+  adv.appendChild(advbd);
+  form.appendChild(adv);
+
+  grid.appendChild(form);
+  body.appendChild(grid);
+
+  var sumBox = el("div", "ad-sum");
+  sumBox.appendChild(el("span", "lab", "这条规则会："));
+  var sumText = el("div", "sum-text");
+  sumBox.appendChild(sumText);
+  body.appendChild(sumBox);
+  emitSum();
+
+  var first = body.querySelector("input");
+  if (first) { setTimeout(function () { first.focus(); }, 0); }
 }
 
 function testAggs() {
@@ -1638,12 +1976,11 @@ function testAggs() {
   });
 }
 
-$("agg-add").onclick = function () {
-  aggList.push({ type: "window_burst", name: "" });
-  renderAggs(); markAggDirty();
-};
-$("agg-save").onclick = saveAggs;
-$("agg-reload").onclick = loadAggs;
+$("agg-add").onclick = openAggNew;
+$("ad-save").onclick = saveAggDraft;
+$("ad-cancel").onclick = closeAggDialog;
+$("ad-close").onclick = closeAggDialog;
+$("agg-dialog").addEventListener("cancel", function (ev) { ev.preventDefault(); closeAggDialog(); });
 $("agg-test").onclick = testAggs;
 
 // ---------------------------------------------------------------- basic settings
@@ -1960,11 +2297,7 @@ function loadConfig() {
       renderTplList();
       applyRules(d.rules || []);
       renderChannelList();
-      var arr = [];
-      try { arr = JSON.parse(d.aggregates || "[]"); } catch (e) { arr = []; }
-      if (!Array.isArray(arr)) { arr = []; }
-      aggList = arr;
-      savedAggs = aggJSON();
+      aggList = aggListFrom(d.aggregates);
       renderAggs();
     });
   });
