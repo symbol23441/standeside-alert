@@ -280,10 +280,10 @@
   .fixed > div, .fixed > code { margin-bottom: 8px; }
 
   /* transfer: export / import / backups */
-  .xrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .xrow:last-child { border-bottom: 0; }
-  .xrow .xhint { font-size: 12px; color: var(--muted); }
-  #imp-name { flex: 1 1 120px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #transfer > .hd { border: 0; }
+  #imp-detail { padding: 0 16px 14px; }
+  #imp-name { font-size: 13px; overflow-wrap: anywhere; }
+  #imp-detail .foot { justify-content: flex-end; }
   .imp-line { font-size: 13px; margin: 4px 0; }
   .imp-line b { font-weight: 600; }
   .imp-line.warn { color: var(--warn); }
@@ -504,20 +504,20 @@
     </div>
   </section>
 
-  <section class="card">
-    <div class="hd"><h2>配置管理</h2><span class="hint">导入导出整套配置</span></div>
-    <div class="bd">
-      <div class="xrow"><button id="exp-full" type="button">完整导出 ZIP</button><span class="xhint">包含全部渠道密钥，下载前会再确认</span></div>
-      <div class="xrow"><button id="exp-red" type="button">脱敏导出 ZIP</button><span class="xhint">去掉声明的密钥和 URL 里的账号；自定义 Webhook 地址可能仍含 token，分享注意</span></div>
-      <div class="xrow">
-        <input type="file" id="imp-file" accept=".zip" hidden>
-        <button id="imp-pick" type="button">选择配置 ZIP</button>
-        <span id="imp-name" class="xhint" aria-live="polite">未选择文件</span>
-        <button id="imp-preview" type="button" disabled>导入预览</button>
+  <section class="card" id="transfer">
+    <div class="hd">
+      <h2>配置管理</h2><span class="sp"></span>
+      <button id="exp-full" type="button">导出配置</button>
+      <input type="file" id="imp-file" accept=".zip" hidden>
+      <button id="imp-pick" type="button">导入配置</button>
+    </div>
+    <div id="imp-detail" hidden>
+      <strong id="imp-name"></strong>
+      <div id="imp-panel" aria-live="polite"></div>
+      <div class="foot">
+        <button id="imp-cancel" type="button">取消</button>
         <button id="imp-apply" type="button" class="primary" disabled>确认导入</button>
       </div>
-      <div id="imp-panel"></div>
-      <div class="tail">导入是整体覆盖：覆盖前自动把当前配置备份一份。缺凭据的渠道导入后会被停用，补上凭据再启用。</div>
     </div>
   </section>
 
@@ -2550,7 +2550,7 @@ $("set-reload").onclick = loadSettings;
 
 // ---------------------------------------------------------------- export / import
 
-function download(url, ask) {
+function download(url) {
   return fetch(url).then(function (r) {
     if (!r.ok) { return failed(r); }
     var name = "alert-config.zip";
@@ -2569,31 +2569,41 @@ function download(url, ask) {
 }
 
 $("exp-full").onclick = function () {
-  if (!confirm("完整导出的 ZIP 包含全部渠道密钥，请妥善保管。继续下载？")) { return; }
+  if (!confirm("导出的 ZIP 包含渠道密钥，请妥善保管。确认下载？")) { return; }
   download("/api/export/full");
 };
-$("exp-red").onclick = function () { download("/api/export/redacted"); };
-
 var importFile = null;
 
+function resetImport() {
+  importFile = null;
+  $("imp-file").value = "";
+  $("imp-detail").hidden = true;
+  $("imp-panel").textContent = "";
+  $("imp-apply").disabled = true;
+}
+
+$("imp-cancel").onclick = resetImport;
 $("imp-pick").onclick = function () { $("imp-file").click(); };
 $("imp-file").onchange = function () {
-  importFile = $("imp-file").files[0] || null;
-  $("imp-name").title = importFile ? importFile.name : "";
-  show($("imp-name"), importFile ? importFile.name : "未选择文件");
-  $("imp-preview").disabled = !importFile;
-  $("imp-apply").disabled = true;
-  $("imp-panel").textContent = "";
-};
-
-$("imp-preview").onclick = function () {
-  if (!importFile) { toast("先选择要导入的 ZIP 文件", true); return; }
+  var file = this.files[0];
+  if (!file) { return; }
+  resetImport();
+  importFile = file;
+  $("imp-detail").hidden = false;
+  show($("imp-name"), file.name);
+  show($("imp-panel"), "正在检查配置…");
   var form = new FormData();
-  form.append("archive", importFile);
-  $("imp-panel").textContent = "";
+  form.append("archive", file);
   api("/api/import/preview", { method: "POST", body: form }).then(function (r) {
-    if (!r.ok) { return failed(r); }
-    return r.json().then(function (p) { renderImport(p); });
+    if (file !== importFile) { return; }
+    if (!r.ok) { resetImport(); return failed(r); }
+    return r.json().then(function (p) {
+      if (file === importFile) { renderImport(p); }
+    });
+  }).catch(function () {
+    if (file !== importFile) { return; }
+    resetImport();
+    toast("无法预览配置，请重新选择 ZIP 文件", true);
   });
 };
 
@@ -2602,10 +2612,10 @@ function renderImport(p) {
   box.textContent = "";
   var wrap = el("div", "imp-box");
   var counts = "包含：渠道 " + p.channels + " · 规则 " + p.rules + " · 聚合 " + p.aggregates + " · 模板 " + p.templates +
-    "；导出时间 " + fmtTime(p.exported_at) + (p.redacted ? "；脱敏包" : "；完整包");
+    "；导出时间 " + fmtTime(p.exported_at);
   wrap.appendChild(el("div", "imp-line", counts));
   (p.missing_credentials || []).forEach(function (c) {
-    wrap.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || zh(c.type)) + "（" + zh(c.type) + "）缺少 " + (c.missing || []).join("、") + "：导入后会停用，补上凭据再启用"));
+    wrap.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || zh(c.type)) + "（" + zh(c.type) + "）缺少 " + (c.missing || []).join("、") + (c.disable ? "，导入后将停用" : "，请补充凭据")));
   });
   (p.affected || []).forEach(function (c) {
     wrap.appendChild(el("div", "imp-line warn", "#" + c.id + " " + (c.name || "#" + c.id) + " 的目标有变化（" + (c.kind === "removed" ? "已移除" : "参数改变") + "），它的重试队列不继承"));
@@ -2614,10 +2624,7 @@ function renderImport(p) {
   if ((p.aggregates_reset || []).length) {
     wrap.appendChild(el("div", "imp-line", "聚合规则计数将清零：" + p.aggregates_reset.join("、")));
   }
-  if (!(p.missing_credentials || []).length && !(p.affected || []).length) {
-    wrap.appendChild(el("div", "imp-line", "没有会停用或受影响的渠道。"));
-  }
-  wrap.appendChild(el("div", "imp-line", "确认后整体覆盖当前配置（覆盖前自动备份）。"));
+  wrap.appendChild(el("div", "imp-line", "确认后将自动备份并覆盖当前配置。"));
   box.appendChild(wrap);
   $("imp-apply").disabled = false;
 }
@@ -2670,7 +2677,8 @@ function applyImport(confirmed) {
   form.append("base", digest);
   if (confirmed) { form.append("confirm", "1"); }
   $("imp-apply").disabled = true;
-  api("/api/import/apply", { method: "POST", body: form }).then(function (r) {
+  $("imp-pick").disabled = $("imp-cancel").disabled = true;
+  return api("/api/import/apply", { method: "POST", body: form }).then(function (r) {
     if (r.status === 409) {
       return r.json().then(function (body) {
         if (body && (body.affected || []).length && !confirmed) {
@@ -2678,13 +2686,19 @@ function applyImport(confirmed) {
           toast("这次导入会影响排队中的消息；请核对下面的影响后再点「确认导入」", true);
           return;
         }
+        resetImport();
         setDigest(body && body.digest);
         loadAll();
-        toast("配置已被其他程序修改，已重新读取；请重新预览导入", true);
+        toast("配置已更新，请重新选择文件预览", true);
       });
     }
     if (!r.ok) { $("imp-apply").disabled = false; return failed(r, loadAll); }
     return r.json().then(importDone);
+  }).catch(function () {
+    resetImport();
+    toast("无法确认导入结果，请刷新页面核对配置", true);
+  }).finally(function () {
+    $("imp-pick").disabled = $("imp-cancel").disabled = false;
   });
 }
 
@@ -2696,8 +2710,7 @@ function importDone(rep) {
   else if (rep.queue_error) { msg += "；积压清理失败：" + rep.queue_error + "，发送方下一轮自行对账"; }
   else if ((rep.affected || []).length) { msg += "；受影响渠道的旧队列由发送方下一轮对账"; }
   toast(msg);
-  $("imp-file").value = "";
-  $("imp-file").onchange();
+  resetImport();
   loadAll();
 }
 

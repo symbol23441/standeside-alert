@@ -18,8 +18,7 @@ package main
 //	    (plan m7), so a hand edit and a page save cannot lose each other.
 //	channels/test                                     — test a channel from an
 //	    unsaved form, or a saved one by id; nothing is written.
-//	export/full, export/redacted                      — the whole set as a ZIP,
-//	    with or without its credentials.
+//	export/full — the whole set including credentials as a ZIP.
 //	import/preview, import/apply                      — what a package would
 //	    change, then the change, confirmed.
 //	backups, backups/{name}, backups/{name}/restore   — the last five versions
@@ -124,7 +123,6 @@ func NewConfigHandler(store *conf.Store, opts ...ConfigOption) http.Handler {
 	mux.HandleFunc("POST /api/preview", a.previewPost)
 
 	mux.HandleFunc("GET /api/export/full", a.exportFull)
-	mux.HandleFunc("GET /api/export/redacted", a.exportRedacted)
 	mux.HandleFunc("POST /api/import/preview", a.importPreview)
 	mux.HandleFunc("POST /api/import/apply", a.importApply)
 
@@ -1241,29 +1239,14 @@ func (a *configAPI) previewPost(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------- export
 
 func (a *configAPI) exportFull(w http.ResponseWriter, r *http.Request) {
-	a.export(w, r, false)
-}
-
-func (a *configAPI) exportRedacted(w http.ResponseWriter, r *http.Request) {
-	a.export(w, r, true)
-}
-
-// export serves the whole set as a ZIP download. The full one carries the
-// credentials — that is what the page must say before offering it; the
-// redacted one has the Secret values, the web_token and URL userinfos gone.
-func (a *configAPI) export(w http.ResponseWriter, r *http.Request, redacted bool) {
-	data, err := a.store.ExportArchive(redacted)
+	data, err := a.store.ExportArchive()
 	if err != nil {
 		a.fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	kind := "full"
-	if redacted {
-		kind = "redacted"
-	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition",
-		fmt.Sprintf(`attachment; filename="alert-config-%s-%s.zip"`, kind, time.Now().UTC().Format("20060102T150405Z")))
+		fmt.Sprintf(`attachment; filename="alert-config-full-%s.zip"`, time.Now().UTC().Format("20060102T150405Z")))
 	w.Write(data)
 }
 

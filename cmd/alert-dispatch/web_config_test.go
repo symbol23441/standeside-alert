@@ -220,12 +220,9 @@ func (e apiEnv) seedRule(template, when string, to []int) string {
 }
 
 // exportArchive fetches an export ZIP from the API.
-func (e apiEnv) exportArchive(t *testing.T, redacted bool) []byte {
+func (e apiEnv) exportArchive(t *testing.T) []byte {
 	t.Helper()
 	path := "/api/export/full"
-	if redacted {
-		path = "/api/export/redacted"
-	}
 	rec := e.do(http.MethodGet, path, "")
 	if rec.Code != 200 {
 		t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
@@ -781,8 +778,6 @@ func TestConfigAPIGuards(t *testing.T) {
 
 }
 
-// Exports through the API: the full one carries the credentials, the
-// redacted one does not.
 func TestConfigAPIExports(t *testing.T) {
 	e := newAPI(t)
 	e.seedChannel("值班飞书", "feishu", "ALERT_FEISHU_WEBHOOK", "https://example.invalid/hook")
@@ -792,16 +787,12 @@ func TestConfigAPIExports(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	full := e.exportArchive(t, false)
+	full := e.exportArchive(t)
 	if !strings.Contains(zipText(t, full, "channels.json"), "s3cret") {
 		t.Error("full export lost the secret")
 	}
-	red := e.exportArchive(t, true)
-	if strings.Contains(zipText(t, red, "channels.json"), "s3cret") {
-		t.Error("redacted export leaked the secret")
-	}
-	if !strings.Contains(zipText(t, red, "channels.json"), "值班飞书") {
-		t.Error("redacted export lost the channel")
+	if rec := e.do(http.MethodGet, "/api/export/redacted", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("removed export endpoint returned %d", rec.Code)
 	}
 }
 
@@ -811,7 +802,7 @@ func TestConfigAPIImport(t *testing.T) {
 	src := newAPI(t)
 	src.seedChannel("值班飞书", "feishu", "ALERT_FEISHU_WEBHOOK", "https://example.invalid/hook")
 	src.seedRule("t.tmpl", `kind="x"`, []int{1})
-	archive := src.exportArchive(t, false)
+	archive := src.exportArchive(t)
 
 	dst := newAPI(t)
 
@@ -890,10 +881,7 @@ func TestConfigAPIImport(t *testing.T) {
 
 // A sanitized import disables the channels whose credentials are gone.
 func TestConfigAPIImportRedacted(t *testing.T) {
-	src := newAPI(t)
-	src.seedChannel("值班飞书", "feishu", "ALERT_FEISHU_WEBHOOK", "https://example.invalid/hook")
-	archive := src.exportArchive(t, true)
-
+	archive := transferFixture(t, `{"next_id":2,"channels":[{"id":1,"type":"feishu","name":"test","config":{}}]}`, true)
 	dst := newAPI(t)
 	rec := dst.upload("/api/import/preview", archive, nil)
 	if rec.Code != 200 {
@@ -1072,7 +1060,7 @@ func TestConfigAPIConflictAndReloadError(t *testing.T) {
 func TestConfigAPIQueueHookError(t *testing.T) {
 	e := newAPI(t)
 	e.seedChannel("中转", "webhook", "ALERT_WEBHOOK_URL", "https://example.invalid/x")
-	archive := e.exportArchive(t, false)
+	archive := e.exportArchive(t)
 	next := e.store.Current().Clone()
 	next.Channels[0].Config["ALERT_WEBHOOK_URL"] = "https://example.invalid/y"
 	if err := e.store.Save(next, e.store.Digest(), "move"); err != nil {

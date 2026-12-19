@@ -546,7 +546,7 @@ func TestWebPage(t *testing.T) {
 		// every API group the page drives
 		"/api/info", "/api/config", "/api/channels", "channels/test", "/api/rules",
 		"/api/templates", "/api/preview", "/api/settings", "/api/aggregates",
-		"/api/export/full", "/api/export/redacted", "/api/import/preview", "/api/backups",
+		"/api/export/full", "/api/import/preview", "/api/backups",
 		// channel cards and their actions, the add flow, the guide
 		"添加渠道", "编辑", "复制", "停用", "接入指南", "上一步", "测试",
 		// runtime mode: one probe tells the modes apart; the sender-only

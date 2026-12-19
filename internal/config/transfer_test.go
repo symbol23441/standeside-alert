@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"standeside-alert/internal/channel"
 	"standeside-alert/internal/postproc"
 )
 
@@ -126,7 +125,7 @@ func TestExportFull(t *testing.T) {
 	s := mustOpen(t, t.TempDir())
 	seedSet(t, s)
 
-	data, err := s.ExportArchive(false)
+	data, err := s.ExportArchive()
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}
@@ -167,45 +166,10 @@ func TestExportFull(t *testing.T) {
 	}
 }
 
-// A redacted export keeps the shape and drops the credentials: the Secret
-// values, the webhook URL and exec command that carry them without being
-// declared Secret, the settings' web_token, and the userinfo of the URLs
-// that stay. Every entry of the archive is searched, not only channels.json.
-func TestExportRedacted(t *testing.T) {
-	s := mustOpen(t, t.TempDir())
-	seedSet(t, s)
-	next := s.Current().Clone()
-	token := "tok-123"
-	next.Settings.WebToken = &token
-	if err := s.Save(next, "", "add token"); err != nil {
-		t.Fatal(err)
-	}
-
-	data, err := s.ExportArchive(true)
-	if err != nil {
-		t.Fatalf("export: %v", err)
-	}
-	for _, secret := range []string{"s3cret-signing-key", "user:pass", "tok-123", "00000000-0000", "https://example.com/hook"} {
-		for _, entry := range zipNames(t, data) {
-			if strings.Contains(zipEntry(t, data, entry), secret) {
-				t.Errorf("redacted export still contains %q, in %s", secret, entry)
-			}
-		}
-	}
-	if !hasAll(zipEntry(t, data, channelsName), "值班飞书", "中转") ||
-		!hasAll(zipEntry(t, data, rulesName), "down.tmpl") ||
-		!hasAll(zipEntry(t, data, "templates/down.tmpl"), "告警 ${kind}") {
-		t.Error("redacted export lost the set's shape")
-	}
-}
-
-// Importing a full archive into a fresh directory reproduces the set: the
-// instances, their ids, the counter, the rules, the template, the aggregate
-// rule — and a second import with a stale digest is refused.
 func TestImportRoundTrip(t *testing.T) {
 	src := mustOpen(t, t.TempDir())
 	seedSet(t, src)
-	archive, err := src.ExportArchive(false)
+	archive, err := src.ExportArchive()
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}
@@ -246,13 +210,11 @@ func TestImportRoundTrip(t *testing.T) {
 // webhook and signing secret were dropped and the generic webhook whose
 // URL was dropped whole — and still imports as a whole.
 func TestImportRedactedDisables(t *testing.T) {
-	src := mustOpen(t, t.TempDir())
-	seedSet(t, src)
-	archive, err := src.ExportArchive(true)
-	if err != nil {
-		t.Fatalf("export: %v", err)
-	}
-
+	archive := buildArchiveBytes(t, map[string]string{
+		"transfer.json": `{"format":1,"app":"alert","redacted":true}`,
+		"settings.json": "{}", "rules.json": "[]", "aggregates.json": "[]",
+		"channels.json": `{"next_id":3,"channels":[{"id":1,"type":"feishu","name":"test","config":{}},{"id":2,"type":"webhook","name":"test2","config":{}}]}`,
+	})
 	dst := mustOpen(t, t.TempDir())
 	preview, err := dst.ImportPreview(archive, noEnv)
 	if err != nil {
@@ -316,7 +278,7 @@ func TestImportPreview(t *testing.T) {
 	if err := src.Save(next, "", "shape the package"); err != nil {
 		t.Fatal(err)
 	}
-	archive, err := src.ExportArchive(false)
+	archive, err := src.ExportArchive()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,163 +551,12 @@ func TestExportSeesDisk(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, settingsName), []byte("{\"tz\":\"Asia/Shanghai\"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	data, err := s.ExportArchive(false)
+	data, err := s.ExportArchive()
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}
 	if !strings.Contains(zipEntry(t, data, settingsName), "Asia/Shanghai") {
 		t.Error("export did not see the file on disk")
-	}
-}
-
-// markerChannels builds one instance of every declared channel type, with a
-// unique fake marker in every value redaction must drop — the Secret values,
-// the webhook URL, the exec command — and an inert fill value in every other
-// declared variable, so the redacted archive has plenty of shape to keep.
-func markerChannels(t *testing.T) []Channel {
-	t.Helper()
-	var out []Channel
-	id := 0
-	for _, g := range channel.Groups {
-		for _, typ := range g.Channels {
-			id++
-			vars, ok := channel.Vars(typ)
-			if !ok {
-				t.Fatalf("no declaration for channel type %q", typ)
-			}
-			cfg := map[string]string{}
-			for _, v := range vars {
-				if v.Internal {
-					continue
-				}
-				if v.Secret || droppedVars[v.Name] {
-					cfg[v.Name] = "MARKER-" + typ + "-" + v.Name
-					continue
-				}
-				cfg[v.Name] = "fill-" + v.Name
-			}
-			out = append(out, Channel{ID: id, Name: "渠道-" + typ, Type: typ, Config: cfg})
-		}
-	}
-	return out
-}
-
-// The cross-channel check: one instance of every channel type, each Secret
-// value, webhook URL and exec command carrying a unique fake marker, plus
-// the settings' web_token. The full export must hold all of them (完整 means
-// the credentials travel); the redacted export must hold none of them — in
-// any of its files — and its file set must be exactly the flat layout an
-// import accepts. Importing the redacted archive then succeeds with the
-// channels whose required credentials were dropped disabled and the rest on.
-func TestExportRedactedAllChannels(t *testing.T) {
-	s := mustOpen(t, t.TempDir())
-	channels := markerChannels(t)
-	next := s.Current().Clone()
-	next.Channels = channels
-	next.NextID = len(channels) + 1
-	next.Rules = []postproc.RuleEntry{{When: `kind="down"`, Action: "render", Template: "all.tmpl", To: []int{1}}}
-	next.Templates = map[string]string{"all.tmpl": "告警 ${kind}\n"}
-	next.Aggregates = []byte("[]\n")
-	if err := s.Save(next, "", "seed every channel"); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-	token := "MARKER-settings-web_token"
-	next.Settings.WebToken = &token
-	if err := s.Save(next, s.Digest(), "add web token"); err != nil {
-		t.Fatal(err)
-	}
-
-	// The full export holds every marker: nothing was dropped from the set
-	// that produced it.
-	full, err := s.ExportArchive(false)
-	if err != nil {
-		t.Fatalf("full export: %v", err)
-	}
-	fullChannels := zipEntry(t, full, channelsName)
-	for _, c := range channels {
-		for _, v := range c.Config {
-			if strings.HasPrefix(v, "MARKER-") && !strings.Contains(fullChannels, v) {
-				t.Errorf("full export lost marker %q", v)
-			}
-		}
-	}
-	if !strings.Contains(zipEntry(t, full, settingsName), token) {
-		t.Error("full export lost the web token")
-	}
-
-	// The redacted export holds none of them, in any of its files, and
-	// carries exactly the flat layout.
-	red, err := s.ExportArchive(true)
-	if err != nil {
-		t.Fatalf("redacted export: %v", err)
-	}
-	want := map[string]bool{
-		manifestName: true, settingsName: true, channelsName: true,
-		rulesName: true, aggregatesName: true, "templates/all.tmpl": true,
-	}
-	got := map[string]bool{}
-	for _, name := range zipNames(t, red) {
-		got[name] = true
-		body := zipEntry(t, red, name)
-		for _, c := range channels {
-			for _, v := range c.Config {
-				if strings.Contains(body, v) && strings.HasPrefix(v, "MARKER-") {
-					t.Errorf("%s in the redacted export still contains marker %q", name, v)
-				}
-			}
-		}
-		if strings.Contains(body, token) {
-			t.Errorf("%s in the redacted export still contains %q", name, token)
-		}
-	}
-	if len(got) != len(want) {
-		t.Fatalf("redacted archive entries = %v, want exactly %v", got, want)
-	}
-	for name := range want {
-		if !got[name] {
-			t.Errorf("redacted archive is missing %s", name)
-		}
-	}
-	// The shape survives: the channels, their names and their inert fields.
-	if !hasAll(zipEntry(t, red, channelsName), "渠道-exec", "渠道-webhook", "渠道-feishu",
-		"fill-ALERT_NTFY_TOPIC", "fill-ALERT_GOTIFY_URL", "fill-ALERT_TELEGRAM_CHAT_ID") {
-		t.Error("redacted export lost the set's shape")
-	}
-
-	// A fresh directory imports the redacted archive: the preview names
-	// what to fill in for every channel it will turn off, the import
-	// disables exactly those, and nothing else.
-	dst := mustOpen(t, t.TempDir())
-	preview, err := dst.ImportPreview(red, noEnv)
-	if err != nil {
-		t.Fatalf("preview: %v", err)
-	}
-	if !preview.Redacted || preview.Channels != len(channels) {
-		t.Fatalf("preview = %+v", preview)
-	}
-	report, err := dst.Import(red, "", noEnv)
-	if err != nil {
-		t.Fatalf("import: %v", err)
-	}
-	disabled := map[int]bool{}
-	for _, d := range report.Disabled {
-		disabled[d.ID] = true
-	}
-	for _, mc := range preview.MissingCredentials {
-		if !mc.Disable {
-			t.Errorf("preview says channel %d would stay on: %+v", mc.ID, mc)
-		}
-		if !disabled[mc.ID] {
-			t.Errorf("import did not disable channel %d: %+v", mc.ID, report.Disabled)
-		}
-	}
-	for _, c := range dst.Current().Channels {
-		// file, ntfy and email have no required credential in the set
-		// (their required fields are inert values), so they stay on.
-		on := c.Type == "file" || c.Type == "ntfy" || c.Type == "email"
-		if c.IsEnabled() != on {
-			t.Errorf("channel %d (%s) enabled = %v, want %v", c.ID, c.Type, c.IsEnabled(), on)
-		}
 	}
 }
 

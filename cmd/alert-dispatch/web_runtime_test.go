@@ -126,9 +126,12 @@ func seedBacklog(t *testing.T, path string, queues []seededQueue) {
 // runtimeArchive builds a transfer ZIP carrying the given channels.json, the
 // shape the import endpoints accept.
 func runtimeArchive(t *testing.T, channels string) []byte {
+	return transferFixture(t, channels, false)
+}
+func transferFixture(t *testing.T, channels string, legacy bool) []byte {
 	t.Helper()
 	files := []struct{ name, body string }{
-		{"transfer.json", `{"format":1,"app":"alert","exported_at":"2026-12-20T10:00:00Z","redacted":false}`},
+		{"transfer.json", fmt.Sprintf(`{"format":1,"app":"alert","exported_at":"2026-12-20T10:00:00Z","redacted":%t}`, legacy)},
 		{"settings.json", "{}\n"},
 		{"channels.json", channels},
 		{"rules.json", "[]\n"},
@@ -270,7 +273,7 @@ func TestRuntimeStandaloneRefuses(t *testing.T) {
 		t.Errorf("info: %d %s", rec.Code, rec.Body)
 	}
 	e.seedChannel("中转", "webhook", "ALERT_WEBHOOK_URL", "https://example.invalid/x")
-	archive := e.exportArchive(t, false)
+	archive := e.exportArchive(t)
 	next := e.store.Current().Clone()
 	next.Channels[0].Config["ALERT_WEBHOOK_URL"] = "https://example.invalid/y"
 	if err := e.store.Save(next, e.store.Digest(), "move"); err != nil {

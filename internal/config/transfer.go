@@ -1,7 +1,7 @@
 package config
 
 // transfer.go moves a whole configuration set in and out of the directory as
-// one ZIP archive: the export a page offers as 完整导出 and 脱敏导出, and the
+// one ZIP archive: a full export including credentials, and the
 // import that replaces the set with the archive's contents after a preview.
 //
 // The archive is flat: transfer.json (a manifest), the four set files, and the
@@ -9,17 +9,7 @@ package config
 // is an error, which is what keeps a hostile archive from naming paths outside
 // the set ("../x" never matches an accepted name).
 //
-// A redacted archive drops every value a channel declares Secret, the
-// web_token from settings.json, and the whole value of the declared
-// variables that carry credentials without being marked Secret: a custom
-// webhook URL usually hides its token in the path or query, and an exec
-// command can put tokens or passwords in its arguments, so neither survives
-// partial editing. The URL values that remain (a server address, say) lose
-// their userinfo (user:pass@host). What is left is the configuration's
-// shape — names, types, topics, chat ids, server addresses, rules,
-// templates — and an import of it turns the channels whose required
-// credentials are gone off, with the preview naming what to fill in. Full
-// export, or copying the directory, is how credentials travel.
+// Legacy redacted imports disable channels missing required credentials.
 //
 // Import reports what the change does to the sender's retry queues before it
 // happens: an instance whose type or parameters change, or that the set no
@@ -34,14 +24,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/url"
+
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"standeside-alert/internal/channel"
 	"standeside-alert/internal/postproc"
 )
 
@@ -148,33 +137,22 @@ type RestorePreview struct {
 	AggregatesReset []string        `json:"aggregates_reset"`
 }
 
-// ExportArchive returns the set on disk as a ZIP archive. Redacted drops the
-// credentials (see the file comment): what remains is a configuration's
-// shape, safe to show, and an import of it disables the channels whose
-// required credentials are gone.
-func (s *Store) ExportArchive(redacted bool) ([]byte, error) {
+// ExportArchive includes all credentials stored on disk.
+func (s *Store) ExportArchive() ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sb, err := readSet(s.dir)
 	if err != nil {
 		return nil, err
 	}
-	if redacted {
-		if sb, err = redactSet(sb); err != nil {
-			return nil, err
-		}
-	}
-	return buildArchive(sb, redacted)
+	return buildArchive(sb)
 }
 
-// buildArchive writes sb as the ZIP bytes, with a manifest marking whether
-// the bytes were redacted.
-func buildArchive(sb setBytes, redacted bool) ([]byte, error) {
+func buildArchive(sb setBytes) ([]byte, error) {
 	man, err := marshalJSON(transferManifest{
 		Format:     TransferFormat,
 		App:        transferApp,
 		ExportedAt: time.Now().UTC().Truncate(time.Second),
-		Redacted:   redacted,
 	})
 	if err != nil {
 		return nil, err
@@ -308,91 +286,6 @@ func readZipFile(f *zip.File) ([]byte, error) {
 		return nil, fmt.Errorf("%s is larger than %d bytes", f.Name, maxArchiveFileBytes)
 	}
 	return data, nil
-}
-
-// redactSet returns sb with the credentials gone: every value a channel
-// declares Secret, the whole value of the variables that carry credentials
-// without being declared Secret (droppedVars), the settings' web_token, and
-// the userinfo of the URL values that stay. The channels and their other
-// values are untouched, so an import sees the same set minus its
-// credentials.
-func redactSet(sb setBytes) (setBytes, error) {
-	out := sb
-	var settings Settings
-	dec := json.NewDecoder(bytes.NewReader(sb.settings))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&settings); err != nil {
-		return out, fmt.Errorf("settings.json: %v", err)
-	}
-	settings.WebToken = nil
-	b, err := marshalJSON(settings)
-	if err != nil {
-		return out, err
-	}
-	out.settings = b
-
-	channels, nextID, err := parseChannels(sb.channels)
-	if err != nil {
-		return out, err
-	}
-	for i, c := range channels {
-		for k, v := range c.Config {
-			if dropValue(c.Type, k) {
-				delete(c.Config, k)
-				continue
-			}
-			if stripped, ok := stripURLUserinfo(v); ok {
-				c.Config[k] = stripped
-			}
-		}
-		channels[i] = c
-	}
-	b, err = marshalJSON(channelFile{NextID: nextID, Channels: channels})
-	if err != nil {
-		return out, err
-	}
-	out.channels = b
-	return out, nil
-}
-
-// droppedVars names the declared variables redaction removes whole even
-// though the declaration does not mark them Secret: their value carries
-// credentials inside a larger string, and no partial edit — a query stripped
-// here, a flag kept there — can prove the rest is inert. The declarations
-// stay the source of truth: a name here only drops values on a channel
-// whose declaration actually lists it.
-var droppedVars = map[string]bool{
-	"ALERT_WEBHOOK_URL":  true, // the webhook's token usually lives in the URL's path or query
-	"ALERT_EXEC_COMMAND": true, // the command line can embed tokens or passwords in its arguments
-}
-
-// dropValue reports whether a channel of typ must lose the value it holds
-// for name: the declaration marks the variable Secret, or the variable is
-// known to carry credentials however it is filled. An unknown type or name
-// keeps its value — parseChannels already refused both.
-func dropValue(typ, name string) bool {
-	vars, ok := channel.Vars(typ)
-	if !ok {
-		return false
-	}
-	for _, v := range vars {
-		if v.Name == name {
-			return v.Secret || droppedVars[name]
-		}
-	}
-	return false
-}
-
-// stripURLUserinfo removes user:password@ from a value that parses as a URL
-// and carries it, reporting whether it changed anything. A value that does
-// not parse as a URL (a bare token, say) is returned as it is.
-func stripURLUserinfo(v string) (string, bool) {
-	u, err := url.Parse(v)
-	if err != nil || u.User == nil {
-		return v, false
-	}
-	u.User = nil
-	return u.String(), true
 }
 
 // disableMissing turns off every channel that has neither its config value
